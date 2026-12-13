@@ -420,6 +420,7 @@ function handleUpgrade(req, socket, head) {
   const cookies = parseCookies(req.headers.cookie);
   const auth = authOf(cookies); if (!auth) return bye(401);
   const ip = clientIp(req);
+  if (store.isBanned(ip)) return bye(403);
   if (limited(ip)) return bye(429);
   const target = resolveTarget(req);
   if (!target || typeof target === 'string' || checkTarget(target, req)) return bye(403);
@@ -457,9 +458,23 @@ function sidFor(auth, cookies) {
 const ROOT_URL = SUB ? SCHEME + '://' + BASE + PUBPORT : '';
 function authOf(cookies) {                       // null = مش مسموح | {admin:true} | {rec,sess} | {open:true}
   if (!ADMIN_KEY) return { open: true };
-  const t = cookies.pxauth; if (!t) return null;
-  if (t.startsWith('admin.')) return eq(t.slice(6), adminSig) ? { admin: true } : null;
-  return store.verify(t);
+  const t = cookies.pxauth;
+  if (t) {
+    if (t.startsWith('admin.')) { if (eq(t.slice(6), adminSig)) return { admin: true }; }
+    else { const v = store.verify(t); if (v) return v; }
+  }
+  return store.settings.open ? { open: true } : null;     // وضع "مفتوح للجميع": من غير مفتاح
+}
+// زوار من غير مفتاح (في الذاكرة بس) عشان الأدمن يقدر يحظرهم
+const guests = new Map();
+function guestSeen(ip) {
+  const now = Date.now(); let g = guests.get(ip);
+  if (!g) { g = { first: now, last: now, n: 0 }; guests.set(ip, g); if (guests.size > 500) guests.delete(guests.keys().next().value); }
+  g.last = now; g.n++;
+}
+function banPage(res) {
+  res.writeHead(403, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  res.end('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>NEXVIEW</title><body dir=rtl style="margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;font-family:system-ui,Tahoma,sans-serif;color:#eef1fb;text-align:center;background:radial-gradient(520px 300px at 50% 0,#e5484d33,transparent 70%),#070912"><div style="max-width:380px;padding:28px 22px;border-radius:24px;background:#ffffff09;border:1px solid #222a4a"><div style="font-size:46px">🚫</div><h2 style="margin:10px 0 6px">تم حظر الوصول</h2><p style="margin:0;color:#8f97b8;font-size:14px;line-height:1.7">تم حظر عنوانك من استخدام الخدمة. لو شايف إن ده حصل بالغلط، كلّم صاحب الخدمة.</p></div>');
 }
 const fails = new Map();                          // حماية من تخمين المفاتيح
 const isBlockedIp = ip => { const a = (fails.get(ip) || []).filter(t => Date.now() - t < 600000); fails.set(ip, a); return a.length >= 8; };
@@ -500,7 +515,20 @@ function handleAdmin(req, res, url, cookies, ip) {
   if (!isAdmin) return url === '/_admin' && req.method === 'GET' ? loginPage('') : sendJson(res, 401, { error: 'unauthorized' });
   if (url === '/_admin') return sendHtml(res, 200, ADMIN_HTML, { 'x-frame-options': 'DENY' });
   if (req.headers['x-px-admin'] !== '1') return sendJson(res, 403, { error: 'forbidden' });
-  if (url === '/_admin/api/keys' && req.method === 'GET') return sendJson(res, 200, { keys: store.list(), persistent: store.persistent });
+  if (url === '/_admin/api/keys' && req.method === 'GET') {
+    const gl = [...guests].sort((a, b) => b[1].last - a[1].last).slice(0, 100).map(([gip, g]) => ({ ip: gip, n: g.n, first: g.first, last: g.last, banned: store.isBanned(gip) }));
+    return sendJson(res, 200, { keys: store.list(), persistent: store.persistent, settings: store.settings, bans: store.data.bans, guests: gl });
+  }
+  if (url === '/_admin/api/settings' && req.method === 'POST')
+    return readBody(req, 500, body => { try { const d = JSON.parse(body || '{}'); if (typeof d.open === 'boolean') store.setOpen(d.open); sendJson(res, 200, { ok: true }); } catch { sendJson(res, 400, { error: 'bad request' }); } });
+  if ((url === '/_admin/api/ban' || url === '/_admin/api/unban') && req.method === 'POST')
+    return readBody(req, 1000, body => { try {
+      const d = JSON.parse(body || '{}'), bip = store.normIp(d.ip);
+      if (!/^[0-9a-f:.]{3,45}$/.test(bip)) return sendJson(res, 400, { error: 'IP غير صحيح' });
+      if (url === '/_admin/api/unban') { store.unban(bip); return sendJson(res, 200, { ok: true }); }
+      if (bip === store.normIp(ip)) return sendJson(res, 400, { error: 'ده الـIP بتاعك إنت، مش هينفع تحظر نفسك' });
+      store.ban(bip, d.reason); sendJson(res, 200, { ok: true });
+    } catch { sendJson(res, 400, { error: 'bad request' }); } });
   if (url === '/_admin/api/keys' && req.method === 'POST')
     return readBody(req, 4000, body => { try {
       const d = JSON.parse(body || '{}');
@@ -559,6 +587,7 @@ const server = http.createServer((req, res) => {
   const ip = clientIp(req);
   const cookies = parseCookies(req.headers.cookie);
   const url = req.url.split('?')[0];
+  if (url !== '/health' && store.isBanned(ip) && !(ADMIN_KEY && cookies.pxadmin && eq(cookies.pxadmin, adminSig))) return banPage(res);
   const sub = isSubHost(req);
 
   if (!sub) {
@@ -609,7 +638,7 @@ const server = http.createServer((req, res) => {
   if (target === 'unknown') return errorPage(res, 404, 'الموقع ده غير معروف (افتحه من الصفحة الرئيسية)');
   if (target === 'invalid') return errorPage(res, 400, 'رابط غير صالح');
   if (limited(ip)) { res.writeHead(429, { 'retry-after': '60' }); return res.end('Too many requests'); }
-  if (auth.rec) store.touch(auth, ip);
+  if (auth.rec) store.touch(auth, ip); else if (auth.open && ADMIN_KEY) guestSeen(ip);
   let sid = sidFor(auth, cookies), setSid = false;
   if (!sid) { sid = crypto.randomBytes(16).toString('hex'); setSid = true; }
   handleProxy(req, res, sid, setSid, target);
