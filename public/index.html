@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>متصفح</title>
+<title>متصفح — By Eyad Wael</title>
 <!--CFG-->
 <style>
 :root{--bg:#0f1117;--bar:#171a24;--tab:#1f2332;--act:#2b3148;--tx:#eceef5;--mut:#8b90a5;--ac:#4f7cff;--bd:#272b3b}
@@ -40,20 +40,22 @@ iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff
 <body>
 <div id="tabs"></div>
 <div id="bar">
-  <button id="bk" title="رجوع">→</button><button id="fw" title="تقدم">←</button><button id="rl" title="تحديث">↻</button>
+  <button id="bk" title="رجوع">→</button><button id="fw" title="تقدم">←</button><button id="rl" title="تحديث">↻</button><button id="fs" title="ملء الشاشة">⛶</button>
   <input id="url" placeholder="اكتب رابط أو كلمة بحث" autocomplete="off" autocapitalize="off" spellcheck="false">
   <button id="star" title="المفضلة">☆</button><button id="mn" title="القائمة">⋮</button>
   <div id="menu">
     <button data-a="new">➕ تاب جديد</button><button data-a="dup">⧉ تكرار التاب</button><button data-a="others">✕ اقفل باقي التابات</button><hr>
     <button data-a="bm">⭐ المفضلة</button><button data-a="hist">🕘 السجل</button><button data-a="full">⤢ افتح الصفحة كاملة</button><hr>
     <label>🔎 البحث <select id="se"><option value="https://html.duckduckgo.com/html/?q=">DuckDuckGo</option><option value="https://www.bing.com/search?q=">Bing</option><option value="https://en.wikipedia.org/w/index.php?search=">Wikipedia</option></select></label>
-    <button data-a="theme">🌓 الوضع الداكن/الفاتح</button><button data-a="clr">🗑 امسح السجل</button><hr><button data-a="out">🚪 خروج</button>
+    <button data-a="theme">🌓 الوضع الداكن/الفاتح</button><button data-a="clr">🗑 امسح السجل</button><hr><button data-a="newsess" title="يسجلك خروج من كل المواقع اللي داخلها، من غير ما يأثر على مفتاحك">🔒 تسجيل خروج من كل المواقع</button><button data-a="out">🚪 خروج من البروكسي</button><hr>
+    <div style="text-align:center;color:var(--mut);font-size:11px;padding:4px 0 2px">Developed by Eyad Wael</div>
   </div>
 </div>
 <div id="ld"></div>
 <div id="views">
   <div id="start"><div class="w">
     <h1>🌐 متصفح</h1>
+    <div style="text-align:center;color:var(--mut);font-size:12px;margin-top:-10px">By Eyad Wael</div>
     <form id="sf"><input id="sq" placeholder="ابحث أو اكتب رابط" autocomplete="off"><button>اذهب</button></form>
     <div class="chips" id="chips"></div>
     <div class="st"><button id="sb" class="on">⭐ المفضلة</button><button id="sh">🕘 السجل</button></div>
@@ -132,6 +134,12 @@ addEventListener('message',e=>{const d=e.data;if(!d||d.px!==1)return;
 $('#url').onkeydown=e=>{if(e.key==='Enter'){const u=norm($('#url').value);if(u){nav(cur(),u);$('#url').blur()}}};
 $('#url').onfocus=e=>e.target.select();$('#url').onblur=bar;
 $('#bk').onclick=()=>cmd('back');$('#fw').onclick=()=>cmd('forward');$('#rl').onclick=()=>cmd('reload');
+// فل سكرين: يشتغل بإيماءة المستخدم نفسها (الضغطة) عشان المتصفحات متمنعوش الطلب
+function reqFS(el){const f=el.requestFullscreen||el.webkitRequestFullscreen||el.webkitEnterFullscreen||el.mozRequestFullScreen||el.msRequestFullscreen;return f?f.call(el):Promise.reject()}
+function exitFS(){const f=document.exitFullscreen||document.webkitExitFullscreen||document.mozCancelFullScreen||document.msExitFullscreen;return f?f.call(document):Promise.resolve()}
+const isFS=()=>!!(document.fullscreenElement||document.webkitFullscreenElement||document.mozFullScreenElement||document.msFullscreenElement);
+$('#fs').onclick=()=>{if(isFS())exitFS();else reqFS(root).then(()=>{try{screen.orientation?.lock?.('any').catch(()=>{})}catch{}}).catch(()=>toast('المتصفح ده مش بيسمح بالفل سكرين من هنا — جرب قايمة المتصفح الأساسي'))};
+['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange'].forEach(ev=>document.addEventListener(ev,()=>$('#fs').classList.toggle('on',isFS())));
 $('#star').onclick=()=>{const t=cur();if(!t||!t.url)return;let b=LS.get('px_bm',[]);
   if(b.some(x=>x.u===t.url)){b=b.filter(x=>x.u!==t.url);toast('اتشالت من المفضلة')}else{b.unshift({t:t.title||t.url,u:t.url});toast('اتحفظت ⭐')}LS.set('px_bm',b);bar()};
 // menu
@@ -143,6 +151,7 @@ menu.onclick=e=>{const a=e.target.closest('button');if(!a)return;const t=cur();m
     full:()=>t.url?window.open(GO(t.url),'_blank'):0,
     theme:()=>{const l=root.dataset.t!=='light';root.dataset.t=l?'light':'';LS.set('px_th',l?'light':'dark')},
     out:()=>{location.href='/_logout'},
+    newsess:()=>{location.href='/_newsession'},
     clr:()=>{if(confirm('تمسح السجل؟')){LS.set('px_hist',[]);renderList()}}})[a.dataset.a]?.()};
 if(CFG.searx){const o=document.createElement('option');o.value=location.origin+'/_search?q=';o.textContent='SearXNG (بتاعي)';$('#se').prepend(o);$('#se').value=o.value}
 $('#se').value=LS.get('px_se',$('#se').value);$('#se').onchange=()=>LS.set('px_se',$('#se').value);

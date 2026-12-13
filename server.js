@@ -392,12 +392,12 @@ function handleProxy(req, res, sid, setSid, target) {
 function handleUpgrade(req, socket, head) {
   const bye = (code = 400) => { try { socket.end(`HTTP/1.1 ${code} Error\r\nConnection: close\r\n\r\n`); } catch {} };
   const cookies = parseCookies(req.headers.cookie);
-  if (!authOf(cookies)) return bye(401);
+  const auth = authOf(cookies); if (!auth) return bye(401);
   const ip = clientIp(req);
   if (limited(ip)) return bye(429);
   const target = resolveTarget(req);
   if (!target || typeof target === 'string' || checkTarget(target, req)) return bye(403);
-  const sid = cookies.pxsid; if (!sid || !/^[a-f0-9]{32}$/.test(sid)) return bye(401);
+  const sid = sidFor(auth, cookies); if (!sid) return bye(401);
   const jar = jarFor(sid), host = target.hostname.replace(/^\[|\]$/g, '');
   const h = upstreamHeaders(req, target, jar);
   h.connection = 'Upgrade'; h.upgrade = 'websocket';
@@ -422,6 +422,12 @@ function handleUpgrade(req, socket, head) {
 const sha = x => crypto.createHash('sha256').update(x).digest('hex');
 const eq = (a, b) => { a = Buffer.from(String(a)); b = Buffer.from(String(b)); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 const adminSig = ADMIN_KEY ? crypto.createHmac('sha256', SECRET).update('admin:' + ADMIN_KEY).digest('hex') : '';
+// جلسة المواقع (كوكيز تسجيل الدخول جواها) مربوطة بمفتاح الدخول + الجهاز، مش بكوكي عام في المتصفح.
+// ده يمنع إنه لو حد سجّل دخول بمفتاح على جهاز، وبعدين حد تاني استخدم نفس المتصفح بمفتاح مختلف، يلاقي حساباته.
+function sidFor(auth, cookies) {
+  if (auth.rec) return 'k' + sha(auth.rec.id + '.' + auth.sess);
+  return cookies.pxsid && /^[a-f0-9]{32}$/.test(cookies.pxsid) ? cookies.pxsid : null;
+}
 const ROOT_URL = SUB ? SCHEME + '://' + BASE + PUBPORT : '';
 function authOf(cookies) {                       // null = مش مسموح | {admin:true} | {rec,sess} | {open:true}
   if (!ADMIN_KEY) return { open: true };
@@ -531,6 +537,11 @@ const server = http.createServer((req, res) => {
     if (url === '/health') { res.writeHead(200); return res.end('ok'); }
     if (url === '/_login') return handleLogin(req, res, ip, new URL(req.url, 'http://x').searchParams);
     if (url === '/_logout') { res.writeHead(302, { location: '/_login', 'set-cookie': [setCookie('pxauth', '', '; Max-Age=0')] }); return res.end(); }
+    if (url === '/_newsession') {   // بيمسح تسجيل الدخول في كل المواقع (كوكيز الجلسة)، من غير ما يلمس مفتاح الدخول أو إحصائيات الأدمن
+      const a = authOf(cookies), s2 = a && sidFor(a, cookies);
+      if (s2) { jars.delete(s2); jarsDirty = true; }
+      res.writeHead(302, { location: ROOT_URL + '/', 'set-cookie': [setCookie('pxsid', '', '; Max-Age=0')] }); return res.end();
+    }
     if (url === '/_admin' || url.startsWith('/_admin/')) return handleAdmin(req, res, url, cookies, ip);
   }
   const auth = authOf(cookies);
@@ -571,9 +582,9 @@ const server = http.createServer((req, res) => {
   if (target === 'invalid') return errorPage(res, 400, 'رابط غير صالح');
   if (limited(ip)) { res.writeHead(429, { 'retry-after': '60' }); return res.end('Too many requests'); }
   if (auth.rec) store.touch(auth, ip);
-  let sid = cookies.pxsid, setSid = false;
-  if (!sid || !/^[a-f0-9]{32}$/.test(sid)) { sid = crypto.randomBytes(16).toString('hex'); setSid = true; }
+  let sid = sidFor(auth, cookies), setSid = false;
+  if (!sid) { sid = crypto.randomBytes(16).toString('hex'); setSid = true; }
   handleProxy(req, res, sid, setSid, target);
 });
 server.on('upgrade', handleUpgrade);
-server.listen(PORT, () => console.log(`[v2.4] Proxy running on port ${PORT} (${SUB ? 'subdomain mode: *.' + BASE : 'path mode'}) | keys: ${ADMIN_KEY ? 'on' : 'OFF'} | js-rewrite: ${JS_REWRITE ? 'on' : 'off'} | searxng: ${SEARX ? 'on' : 'off'} | data: ${DATA_DIR}`));
+server.listen(PORT, () => console.log(`[v2.6] (جلسات المواقع معزولة لكل مفتاح/جهاز) Proxy running on port ${PORT} (${SUB ? 'subdomain mode: *.' + BASE : 'path mode'}) | keys: ${ADMIN_KEY ? 'on' : 'OFF'} | js-rewrite: ${JS_REWRITE ? 'on' : 'off'} | searxng: ${SEARX ? 'on' : 'off'} | data: ${DATA_DIR}`));
