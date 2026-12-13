@@ -1,29 +1,37 @@
 <!doctype html>
 <html lang="ar" dir="rtl"><head>
+<link rel="icon" href="__LOGO__">
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>لوحة الأدمن</title>
 <style>
-:root{--bg:#0f1117;--card:#171a24;--bd:#272b3b;--tx:#eceef5;--mut:#8b90a5;--ac:#4f7cff;--ok:#2ecc71;--bad:#ff5d5d;--warn:#f5a524}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px system-ui,"Segoe UI",Tahoma;padding:16px}
-.w{max-width:1000px;margin:0 auto}h1{font-size:20px;margin:0}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;gap:8px}
-.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:16px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stats div{background:var(--bg);border:1px solid var(--bd);border-radius:10px;padding:12px;text-align:center}
-.stats b{display:block;font-size:22px}.stats span{color:var(--mut);font-size:13px}
-form{display:flex;gap:8px;flex-wrap:wrap;align-items:end}label{display:grid;gap:4px;font-size:13px;color:var(--mut)}
-input{padding:10px;border-radius:8px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);font:inherit;min-width:0}
-button{cursor:pointer;border:0;border-radius:8px;padding:9px 14px;background:var(--ac);color:#fff;font:inherit}button.g{background:#2a2f42}button.r{background:#4a2030;color:#ffb3b3}button.sm{padding:6px 9px;font-size:13px}
-.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:760px}th,td{padding:10px 8px;text-align:start;border-bottom:1px solid var(--bd);font-size:14px;white-space:nowrap}th{color:var(--mut);font-weight:500;font-size:13px}
-.pill{padding:2px 10px;border-radius:99px;font-size:12px}.active{background:#143d27;color:var(--ok)}.disabled{background:#3d1e1e;color:var(--bad)}.expired{background:#3d3012;color:var(--warn)}
+:root{--bg:#070912;--card:#0c1020;--bd:#222a4a;--tx:#eef1fb;--mut:#8f97b8;--ac:#5b8cff;--ok:#2ecc71;--bad:#ff5d5d;--warn:#f5a524;--grad:linear-gradient(135deg,#38bdf8,#5b6cff 50%,#8b5cf6)}
+*{box-sizing:border-box}body{margin:0;color:var(--tx);font:15px system-ui,"Segoe UI",Tahoma,sans-serif;padding:16px;min-height:100vh;background:radial-gradient(620px 320px at 50% -60px,#5b6cff2e,transparent 70%),radial-gradient(420px 300px at 95% 30%,#8b5cf61a,transparent 70%),var(--bg)}
+.w{max-width:1040px;margin:0 auto}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;gap:8px;flex-wrap:wrap}
+.br{display:flex;align-items:center;gap:12px}.br img{width:46px;height:46px;filter:drop-shadow(0 4px 14px #5b6cff77)}
+h1{font-size:22px;margin:0;font-weight:800;letter-spacing:.08em;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.2}
+.br small{display:block;color:var(--mut);font-size:12px;letter-spacing:0;margin-top:2px}
+.card{background:#ffffff08;border:1px solid var(--bd);border-radius:20px;padding:18px;margin-bottom:16px;backdrop-filter:blur(8px)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}.stats div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;text-align:center}
+.stats b{display:block;font-size:24px;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}.stats span{color:var(--mut);font-size:13px}
+form{display:flex;gap:10px;flex-wrap:wrap;align-items:end}label{display:grid;gap:5px;font-size:13px;color:var(--mut)}
+input{padding:11px 13px;border-radius:12px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit;min-width:0;outline:0;transition:.15s}input:focus{border-color:#5b6cff;box-shadow:0 0 0 3px #5b6cff33}
+button{cursor:pointer;border:0;border-radius:12px;padding:10px 16px;background:var(--grad);color:#fff;font:inherit;font-weight:600;transition:filter .15s,transform .1s}button:hover{filter:brightness(1.12)}button:active{transform:scale(.96)}
+button.g{background:#1a2145;color:#cfd6f5;font-weight:500}button.r{background:#3a1a2a;color:#ffb3b3;font-weight:500}button.sm{padding:6px 10px;font-size:13px;border-radius:10px}
+.tw{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:820px}th,td{padding:12px 8px;text-align:start;border-bottom:1px solid var(--bd);font-size:14px;white-space:nowrap}tr:last-child td{border-bottom:0}th{color:var(--mut);font-weight:500;font-size:13px}
+td .note{display:block;color:var(--mut);font-size:12px;margin-top:2px;max-width:240px;overflow:hidden;text-overflow:ellipsis}
+.pill{padding:3px 11px;border-radius:99px;font-size:12px}.active{background:#143d27;color:var(--ok)}.disabled{background:#3d1e1e;color:var(--bad)}.expired{background:#3d3012;color:var(--warn)}
 .acts{display:flex;gap:5px}.hint{direction:ltr;unicode-bidi:plaintext;color:var(--mut);font-family:ui-monospace,monospace}
-#modal{position:fixed;inset:0;background:#000a;display:none;place-items:center;padding:16px;z-index:9}#modal.on{display:grid}
-#modal .b{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:20px;max-width:440px;width:100%}
-#nk{direction:ltr;text-align:center;font:600 20px ui-monospace,monospace;background:var(--bg);border:1px dashed var(--ac);border-radius:10px;padding:14px;margin:12px 0;word-break:break-all;user-select:all}
-.em{color:var(--mut);text-align:center;padding:20px}#toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#000c;padding:8px 16px;border-radius:99px;display:none}
+#modal{position:fixed;inset:0;background:#000b;backdrop-filter:blur(4px);display:none;place-items:center;padding:16px;z-index:9}#modal.on{display:grid}
+#modal .b{background:#0c1020;border:1px solid var(--bd);border-radius:22px;padding:22px;max-width:460px;width:100%;box-shadow:0 30px 80px -20px #5b6cff66}
+#nk{direction:ltr;text-align:center;font:600 20px ui-monospace,monospace;background:#070912;border:1px dashed var(--ac);border-radius:14px;padding:14px;margin:12px 0;word-break:break-all;user-select:all}
+.em{color:var(--mut);text-align:center;padding:22px}#toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0b0f22ee;border:1px solid var(--bd);padding:9px 18px;border-radius:99px;display:none;box-shadow:0 10px 30px #0006}
 </style></head><body><div class="w">
-<div class="top"><h1>🔑 لوحة الأدمن — المفاتيح <small style="font-weight:400;font-size:12px;color:#8b90a5">By Eyad Wael</small></h1><div style="display:flex;gap:8px"><button class="g" onclick="location.href='/'">NEXVIEW</button><button class="g" onclick="logout()">خروج</button></div></div>
+<div class="top"><div class="br"><img src="__LOGO__" alt=""><div><h1>NEXVIEW</h1><small>لوحة الأدمن · المفاتيح · By Eyad Wael</small></div></div><div style="display:flex;gap:8px"><button class="g" onclick="location.href='/'">المتصفح</button><button class="g" onclick="logout()">خروج</button></div></div>
 <div class="card"><div class="stats" id="st"></div></div>
 <div class="card"><form id="f">
 <label>اسم المفتاح (لمين؟)<input id="label" placeholder="مثلاً: أحمد" maxlength="60" required></label>
+<label>المفتاح (فاضي = عشوائي)<input id="ck" placeholder="اكتب مفتاح مخصوص" dir="ltr" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:210px"></label>
+<label>ملاحظة (اختياري)<input id="note" placeholder="مثلاً: دفع / رقم واتساب" maxlength="200" style="width:230px"></label>
 <label>المدة بالأيام (0 = بلا نهاية)<input id="days" type="number" min="0" value="30" style="width:150px"></label>
 <label>أقصى عدد أجهزة (0 = بلا حد)<input id="md" type="number" min="0" value="1" style="width:160px"></label>
 <button>➕ إنشاء مفتاح</button></form></div>
@@ -48,21 +56,22 @@ async function load(){
   $('#st').innerHTML='';for(const [n,v] of [['المفاتيح',keys.length],['شغالة',act],['الأجهزة',dev],['الطلبات',req.toLocaleString('en')]]){const d=el('div');d.append(el('b',v),el('span',n));$('#st').append(d)}
   if(!persistent){const d=el('div');d.append(el('b','⚠️'),el('span','التخزين مؤقت! اربط Volume'));d.style.borderColor='var(--warn)';$('#st').append(d)}
   for(const k of keys){const tr=el('tr');
-    tr.append(el('td',k.label),el('td',k.hint,'hint'));
+    const nm=el('td',k.label);if(k.note)nm.append(el('span',k.note,'note'));nm.title='اتعمل: '+new Date(k.created).toLocaleString('ar-EG');tr.append(nm,el('td',k.hint,'hint'));
     const s=el('td');s.append(el('span',ST[k.status],'pill '+k.status));tr.append(s);
-    tr.append(el('td',dt(k.expires)),el('td',k.devices+' / '+(k.maxDevices||'∞')),el('td',k.requests.toLocaleString('en')),el('td',ago(k.lastUsed)+(k.lastIp?' · '+k.lastIp:'')));
+    tr.append(el('td',dt(k.expires)),el('td',k.devices+' / '+(k.maxDevices||'∞')),el('td',k.requests.toLocaleString('en')),(()=>{const u=el('td',ago(k.lastUsed)+(k.lastIp?' · '+k.lastIp:''));u.title=k.lastUsed?'آخر استخدام: '+new Date(k.lastUsed).toLocaleString('ar-EG'):'لسه ماتستخدمش';return u})());
     const a=el('td'),w=el('div',null,'acts');
     const b=(t,cls,fn)=>{const x=el('button',t,'sm '+cls);x.onclick=fn;w.append(x)};
     b(k.status==='disabled'?'تفعيل':'تعطيل','g',()=>run(k.id,'toggle'));
     b('+30 يوم','g',()=>run(k.id,'extend',30));
     b('تصفير الأجهزة','g',()=>run(k.id,'reset'));
+    b('ملاحظة','g',()=>{const v=prompt('ملاحظة للمفتاح "'+k.label+'"',k.note||'');if(v!==null)run(k.id,'note',v)});
     b('حذف','r',()=>{if(confirm('تحذف المفتاح "'+k.label+'" نهائياً؟'))run(k.id,'delete')});
     a.append(w);tr.append(a);tb.append(tr)}
 }
 async function run(id,action,arg){try{await api('keys/'+id,{action,arg});load()}catch(e){toast('خطأ: '+e.message)}}
 $('#f').onsubmit=async e=>{e.preventDefault();try{
-  const {key}=await api('keys',{label:$('#label').value,days:+$('#days').value,maxDevices:+$('#md').value});
-  $('#nk').textContent=key;modal.classList.add('on');$('#label').value='';load();
+  const {key}=await api('keys',{label:$('#label').value,key:$('#ck').value,note:$('#note').value,days:+$('#days').value,maxDevices:+$('#md').value});
+  $('#nk').textContent=key;modal.classList.add('on');$('#label').value='';$('#note').value='';$('#ck').value='';load();
   $('#cp').onclick=()=>navigator.clipboard.writeText(key).then(()=>toast('اتنسخ ✓'));
   $('#cl').onclick=()=>navigator.clipboard.writeText(location.origin+'/_login?k='+encodeURIComponent(key)).then(()=>toast('اتنسخ ✓'));
 }catch(e){toast('خطأ: '+e.message)}};

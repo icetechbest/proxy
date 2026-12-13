@@ -42,6 +42,15 @@ h1{margin:0;font-size:36px;font-weight:800;letter-spacing:.09em;background:var(-
 .tile .ic{width:54px;height:54px;border-radius:16px;background:#fff;display:grid;place-items:center;box-shadow:0 6px 16px #0004;overflow:hidden;font-weight:800;font-size:23px;color:#fff}
 .tile .ic img{width:36px;height:36px;object-fit:contain}
 .tile .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;font-weight:500}
+.tile{position:relative}
+.tile.add .ic{background:transparent;border:2px dashed var(--bd);box-shadow:none;color:var(--mut);font-size:26px;font-weight:400}.tile.add{background:transparent;border-style:dashed}.tile.add .nm{color:var(--mut)}
+.tiles.edit .tile:not(.add){cursor:default}.tile .x{position:absolute;top:-7px;inset-inline-start:-7px;width:24px;height:24px;border-radius:50%;background:#e5484d;color:#fff;font-size:11px;box-shadow:0 3px 10px #0006;z-index:2}.tile .x:hover{background:#ff5a5f}
+.tile .mv{display:flex;gap:4px;margin-top:-2px}.tile .mv button{width:26px;height:24px;border-radius:8px;background:var(--act);color:var(--tx);font-size:13px;line-height:1}.tile .mv button:disabled{opacity:.3;cursor:default}
+.tact{display:flex;gap:8px;justify-content:center;margin:8px 0 0}.tact button{padding:6px 14px;border-radius:99px;color:var(--mut);font-size:12.5px;border:1px solid var(--bd)}.tact button:hover{color:var(--tx)}.tact .on{background:var(--grad);color:#fff;border-color:transparent}
+#dlg{position:fixed;inset:0;background:#000a;backdrop-filter:blur(4px);display:none;place-items:center;padding:16px;z-index:30}#dlg.on{display:grid}
+#df{display:grid;gap:10px;width:min(100%,360px);background:var(--bar);border:1px solid var(--bd);border-radius:22px;padding:22px;box-shadow:0 30px 80px -20px #5b6cff66}#df h3{margin:0 0 4px}
+#df input{padding:12px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--bg);outline:0}#df input:focus{border-color:#5b6cff;box-shadow:0 0 0 3px #5b6cff33}
+#df .row{display:flex;gap:8px}#df .row button{flex:1;padding:11px;border-radius:12px;background:var(--act)}#df .row button.go{background:var(--grad);color:#fff;font-weight:600}#df small{color:#ff7b7b;min-height:1em}
 @media(max-width:430px){#bar{gap:0;padding:7px 4px}#bar button{width:31px;height:31px;font-size:15px}#url{padding:9px 12px;font-size:14px;margin:0 4px}.tiles{gap:6px}.tile{font-size:11.5px;padding:11px 2px 9px;border-radius:16px}.tile .ic{width:44px;height:44px;border-radius:13px;font-size:19px}.tile .ic img{width:28px;height:28px}h1{font-size:30px}.hero img{width:76px;height:76px}}
 .chips{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 6px;justify-content:center}.chips a{padding:6px 13px;border-radius:99px;background:var(--glass);border:1px solid var(--bd);color:var(--mut);text-decoration:none;font-size:13px;transition:.15s}.chips a:hover{color:var(--tx);border-color:#5b6cff}
 .st{display:flex;gap:4px;margin:22px 0 12px;padding:4px;background:var(--glass);border:1px solid var(--bd);border-radius:14px}.st button{flex:1;padding:9px;color:var(--mut);border-radius:10px}.st .on{background:var(--grad);color:#fff;font-weight:600}.st .on:hover{background:var(--grad)}
@@ -75,11 +84,13 @@ h1{margin:0;font-size:36px;font-weight:800;letter-spacing:.09em;background:var(-
     <div class="hero"><img src="/logo.png" alt="NEXVIEW"><h1>NEXVIEW</h1><small>By Eyad Wael</small></div>
     <form id="sf"><input id="sq" placeholder="ابحث أو اكتب رابط" autocomplete="off"><button>اذهب</button></form>
     <div class="tiles" id="tiles"></div>
+    <div class="tact"><button id="te">✎ تعديل الاختصارات</button><button id="tr" hidden>↺ الافتراضي</button></div>
     <div class="chips" id="chips"></div>
     <div class="st"><button id="sb" class="on">⭐ المفضلة</button><button id="sh">🕘 السجل</button></div>
     <div id="sl"></div>
   </div></div>
 </div>
+<div id="dlg"><form id="df"><h3>➕ إضافة اختصار</h3><input id="dn" placeholder="الاسم (اختياري)" maxlength="20" autocomplete="off"><input id="du" placeholder="الرابط، مثلاً: twitch.tv" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"><small id="de"></small><div class="row"><button type="button" id="dc">إلغاء</button><button class="go">إضافة</button></div></form></div>
 <div id="toast"></div>
 <script>
 const $=(s,r=document)=>r.querySelector(s), root=document.documentElement;
@@ -178,15 +189,40 @@ if(LS.get('px_th')==='light')root.dataset.t='light';
 $('#sf').onsubmit=e=>{e.preventDefault();const u=norm($('#sq').value);if(u){$('#sq').value='';nav(cur(),u)}};
 [['Wikipedia','https://ar.wikipedia.org'],['DuckDuckGo','https://html.duckduckgo.com/html/'],['Hacker News','https://news.ycombinator.com'],['MDN','https://developer.mozilla.org']]
  .forEach(([n,u])=>{const a=document.createElement('a');a.href='#';a.textContent=n;a.onclick=e=>{e.preventDefault();nav(cur(),u)};$('#chips').append(a)});
-// اختصارات المواقع (الأيقونة بتتحمل من أيقونة الموقع نفسه، ولو فشلت بيظهر حرف ملوّن)
-[['يوتيوب','https://www.youtube.com','youtube.com','#e62117'],['بوكي','https://poki.com','poki.com','#2f6bff'],['انستجرام','https://www.instagram.com','instagram.com','#d6249f'],['تيك توك','https://www.tiktok.com','tiktok.com','#111'],['سناب شات','https://www.snapchat.com','snapchat.com','#f5c400']]
- .forEach(([n,u,d,c])=>{const a=document.createElement('a');a.className='tile';a.href='#';
-  const ic=document.createElement('span');ic.className='ic';const nm=document.createElement('span');nm.className='nm';nm.textContent=n;
-  const srcs=['https://www.google.com/s2/favicons?sz=128&domain='+d,'https://icons.duckduckgo.com/ip3/'+d+'.ico'];
-  const img=new Image();img.alt='';img.referrerPolicy='no-referrer';let i=0;
-  img.onerror=()=>{if(++i<srcs.length)img.src=srcs[i];else{img.remove();ic.style.background=c;ic.textContent=d[0].toUpperCase()}};
-  img.src=srcs[0];ic.append(img);a.append(ic,nm);
-  a.onclick=e=>{e.preventDefault();nav(cur(),u)};a.onauxclick=e=>{if(e.button===1){e.preventDefault();newTab(u,{bg:true})}};$('#tiles').append(a)});
+// اختصارات المواقع: بتتحفظ على الجهاز، وتقدر تضيف/تحذف/ترتّب. الأيقونة بتتحمل من أيقونة الموقع، ولو فشلت بيظهر حرف ملوّن.
+const DEF=[{n:'يوتيوب',u:'https://www.youtube.com',c:'#e62117'},{n:'بوكي',u:'https://poki.com',c:'#2f6bff'},{n:'انستجرام',u:'https://www.instagram.com',c:'#d6249f'},{n:'تيك توك',u:'https://www.tiktok.com',c:'#111'},{n:'سناب شات',u:'https://www.snapchat.com',c:'#f5c400'}];
+const PAL=['#2f6bff','#8b5cf6','#e62117','#0ea5a4','#d6249f','#f59e0b','#16a34a','#64748b'];
+const okTile=t=>t&&typeof t.n==='string'&&typeof t.u==='string'&&/^https?:\/\//i.test(t.u);
+let tiles=(()=>{const v=LS.get('px_tiles',null);return Array.isArray(v)?v.filter(okTile).slice(0,15):DEF.map(t=>({...t}))})(), tedit=false;
+const tsave=()=>LS.set('px_tiles',tiles);
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
+function toUrl(v){v=v.trim();if(!v)return null;if(!/^https?:\/\//i.test(v))v='https://'+v;try{const a=new URL(v);return /\./.test(a.hostname)&&!/\s/.test(v)?a.href:null}catch{return null}}
+function tbtn(txt,fn,dis){const b=document.createElement('button');b.type='button';b.textContent=txt;b.disabled=!!dis;b.onclick=e=>{e.preventDefault();e.stopPropagation();fn()};return b}
+function renderTiles(){const box=$('#tiles');box.innerHTML='';box.classList.toggle('edit',tedit);
+  tiles.forEach((t,i)=>{const a=document.createElement('a');a.className='tile';a.href='#';
+    const ic=document.createElement('span');ic.className='ic';const nm=document.createElement('span');nm.className='nm';nm.textContent=t.n;
+    const d=hostOf(t.u),srcs=['https://www.google.com/s2/favicons?sz=128&domain='+d,'https://icons.duckduckgo.com/ip3/'+d+'.ico'];
+    ic.style.background=t.c||PAL[(t.n.length+d.length)%PAL.length];ic.textContent=(t.n[0]||d[0]||'?').toUpperCase();
+    const img=new Image();img.alt='';img.referrerPolicy='no-referrer';let k=0;
+    img.onload=()=>{ic.textContent='';ic.style.background='#fff';ic.append(img)};
+    img.onerror=()=>{if(++k<srcs.length)img.src=srcs[k]};
+    img.src=srcs[0];a.append(ic,nm);
+    if(tedit){const x=tbtn('✕',()=>{tiles.splice(i,1);tsave();renderTiles()});x.className='x';x.title='حذف';a.append(x);
+      const mv=document.createElement('div');mv.className='mv';
+      const sw=j=>{[tiles[i],tiles[j]]=[tiles[j],tiles[i]];tsave();renderTiles()};
+      mv.append(tbtn('→',()=>sw(i-1),i===0),tbtn('←',()=>sw(i+1),i===tiles.length-1));a.append(mv);
+      a.onclick=e=>e.preventDefault()}
+    else{a.onclick=e=>{e.preventDefault();nav(cur(),t.u)};a.onauxclick=e=>{if(e.button===1){e.preventDefault();newTab(t.u,{bg:true})}}}
+    box.append(a)});
+  if(tiles.length<15){const a=document.createElement('a');a.className='tile add';a.href='#';a.innerHTML='<span class="ic">＋</span><span class="nm">إضافة</span>';
+    a.onclick=e=>{e.preventDefault();$('#dn').value='';$('#du').value='';$('#de').textContent='';$('#dlg').classList.add('on');setTimeout(()=>$('#du').focus(),50)};box.append(a)}
+  $('#te').textContent=tedit?'✓ تم':'✎ تعديل الاختصارات';$('#te').classList.toggle('on',tedit);$('#tr').hidden=!tedit}
+$('#te').onclick=()=>{tedit=!tedit;renderTiles()};
+$('#tr').onclick=()=>{if(confirm('ترجّع الاختصارات الافتراضية؟')){tiles=DEF.map(t=>({...t}));tsave();renderTiles()}};
+$('#dc').onclick=()=>$('#dlg').classList.remove('on');$('#dlg').onclick=e=>{if(e.target.id==='dlg')$('#dlg').classList.remove('on')};
+$('#df').onsubmit=e=>{e.preventDefault();const u=toUrl($('#du').value);if(!u){$('#de').textContent='الرابط مش صحيح';return}
+  tiles.push({n:$('#dn').value.trim()||hostOf(u),u});tsave();$('#dlg').classList.remove('on');renderTiles()};
+renderTiles();
 $('#sb').onclick=()=>{listTab='px_bm';renderList()};$('#sh').onclick=()=>{listTab='px_hist';renderList()};
 function renderList(){const d=LS.get(listTab,[]),el=$('#sl');el.innerHTML='';
   $('#sb').classList.toggle('on',listTab==='px_bm');$('#sh').classList.toggle('on',listTab==='px_hist');

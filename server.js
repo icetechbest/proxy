@@ -51,7 +51,7 @@ const STATIC = {
 for (const k in STATIC) STATIC[k][0] = fs.readFileSync(path.join(PUB, STATIC[k][0]));
 STATIC['/'][0] = Buffer.from(STATIC['/'][0].toString('utf8').replace('<!--CFG-->', `<script>window.__CFG=${JSON.stringify({ searx: !!SEARX, sw: SW_ON })}</script>`));
 const LOGO_URI = 'data:image/png;base64,' + fs.readFileSync(path.join(PUB, 'logo.png')).toString('base64');
-const ADMIN_HTML = fs.readFileSync(path.join(PUB, 'admin.html'));
+const ADMIN_HTML = Buffer.from(fs.readFileSync(path.join(PUB, 'admin.html'), 'utf8').split('__LOGO__').join(LOGO_URI));
 
 const enc = s => Buffer.from(s).toString('base64url');
 const dec = s => Buffer.from(s, 'base64url').toString('utf8');
@@ -204,6 +204,21 @@ function rewriteCss(css, base) {
     .replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi, (m, q, u) => `url(${q}${rewriteUrl(u, base)}${q})`)
     .replace(/@import\s+(['"])([^'"]+)\1/gi, (m, q, u) => `@import ${q}${rewriteUrl(u, base)}${q}`);
 }
+// srcset: الرابط ممكن يحتوي فواصل (زي cdn-cgi/image/q=78,width=204,...) فمينفعش split على ','.
+// بنتبع مواصفات HTML: الرابط = كل حاجة لحد أول مسافة، والفاصلة اللي بعد مسافة (أو في آخر الرابط) هي اللي بتفصل المرشحين.
+function rewriteSrcset(str, base) {
+  const out = []; let i = 0; const n = str.length;
+  while (i < n) {
+    while (i < n && /[\s,]/.test(str[i])) i++;
+    if (i >= n) break;
+    let j = i; while (j < n && !/\s/.test(str[j])) j++;
+    let url = str.slice(i, j), desc = ''; i = j;
+    if (/,$/.test(url)) url = url.replace(/,+$/, '');
+    else { let d = i, depth = 0; while (d < n && !(str[d] === ',' && depth === 0)) { if (str[d] === '(') depth++; else if (str[d] === ')') depth--; d++; } desc = str.slice(i, d).trim(); i = d + 1; }
+    if (url) out.push(rewriteUrl(url, base) + (desc ? ' ' + desc : ''));
+  }
+  return out.join(', ');
+}
 function rewriteHtml(html, base) {
   let b = base;
   // محتوى السكربتات يتشال مؤقتاً عشان تعديل خصائص الـ HTML مايكسرش الكود
@@ -214,8 +229,8 @@ function rewriteHtml(html, base) {
   html = html.replace(/\s(?:integrity|nonce|crossorigin)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, '');
   html = html.replace(/(\s(?:href|src|action|formaction|poster|data|background)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
     (m, pre, a, s, u) => `${pre}"${rewriteUrl((a ?? s ?? u).replace(/&amp;/g, '&'), b).replace(/"/g, '%22')}"`);
-  html = html.replace(/(\ssrcset\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (m, pre, a, s) =>
-    `${pre}"${(a ?? s).split(',').map(x => { const t = x.trim().split(/\s+/); t[0] = rewriteUrl(t[0], b); return t.join(' '); }).join(', ')}"`);
+  html = html.replace(/(\s(?:image)?srcset\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (m, pre, a, s) =>
+    `${pre}"${rewriteSrcset((a ?? s).replace(/&amp;/g, '&'), b).replace(/"/g, '%22')}"`);
   // <meta http-equiv=refresh content="0; url='...'"> (بيدعم الاقتباس الداخلي وغير المقتبس)
   html = html.replace(/<meta\b[^>]*>/gi, tag => {
     if (!/http-equiv\s*=\s*["']?refresh/i.test(tag)) return tag;
@@ -250,10 +265,19 @@ const STRIP = new Set(['content-security-policy', 'content-security-policy-repor
   'set-cookie', 'location', 'link', 'alt-svc', 'report-to', 'nel', 'permissions-policy', 'cross-origin-opener-policy',
   'cross-origin-embedder-policy', 'cross-origin-resource-policy', 'clear-site-data', 'reporting-endpoints', 'document-policy', 'require-document-policy', 'origin-agent-cluster', 'connection', 'keep-alive', 'transfer-encoding']);
 
-function errorPage(res, code, msg) {
+const ERR_HINTS = {
+  ETIMEDOUT: 'الموقع بطيء أو مش بيرد. جرّب تاني بعد شوية.',
+  ENOTFOUND: 'مقدرتش ألاقي الموقع. اتأكد إن الرابط مكتوب صح.',
+  EAI_AGAIN: 'مقدرتش ألاقي الموقع. اتأكد إن الرابط مكتوب صح.',
+  ECONNRESET: 'الموقع قفل الاتصال. ممكن يكون بيمنع الطلبات الجاية من السيرفرات.',
+  ECONNREFUSED: 'الموقع رفض الاتصال. ممكن يكون واقع دلوقتي.',
+  EPIPE: 'الاتصال اتقطع في النص. جرّب تاني.',
+};
+function errorPage(res, code, msg, extra = {}) {
   if (res.headersSent) return res.end();
-  res.writeHead(code, { 'content-type': 'text/html; charset=utf-8' });
-  res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body dir=rtl style="font-family:system-ui;background:#0f1117;color:#eee;display:grid;place-items:center;min-height:90vh;text-align:center"><div><h2>⚠️ ${msg}</h2><a style="color:#7aa2ff" href="${SUB ? SCHEME + '://' + BASE + PUBPORT : ''}/">الرجوع للرئيسية</a></div>`);
+  res.writeHead(code, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
+  const home = (SUB ? SCHEME + '://' + BASE + PUBPORT : '') + '/', hint = ERR_HINTS[extra.code] || '';
+  res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;color:#eef1fb;text-align:center;background:radial-gradient(520px 300px at 50% 0,#5b6cff30,transparent 70%),#070912}.c{max-width:420px;width:100%;padding:28px 22px;border-radius:24px;background:#ffffff09;border:1px solid #222a4a}.i{font-size:44px;line-height:1}h2{margin:12px 0 6px;font-size:19px}p{margin:6px 0;color:#8f97b8;font-size:14px;line-height:1.7}.h{direction:ltr;unicode-bidi:plaintext;display:inline-block;margin-top:6px;padding:3px 12px;border-radius:99px;background:#0c1020;border:1px solid #222a4a;color:#8f97b8;font-size:12px}.r{display:flex;gap:8px;justify-content:center;margin-top:18px;flex-wrap:wrap}.r a,.r button{padding:11px 20px;border-radius:14px;border:0;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;color:#fff}.p{background:linear-gradient(135deg,#38bdf8,#5b6cff 50%,#8b5cf6)}.s{background:#1a2145;color:#cfd6f5!important}</style><body dir=rtl><div class=c><div class=i>⚠️</div><h2>${msg}</h2>${hint ? '<p>' + hint + '</p>' : ''}${extra.host ? '<span class=h>' + esc(extra.host) + '</span>' : ''}<div class=r><button class=p onclick="location.reload()">↻ حاول تاني</button><a class=s target=_top href="${home}">الرئيسية</a></div></div>`);
 }
 function decompress(buf, encoding) {
   try {
@@ -383,7 +407,7 @@ function handleProxy(req, res, sid, setSid, target) {
       console.error('[proxy]', target.href.slice(0, 120), code, all, n ? '(retry ' + n + ')' : '');
       if (gone || res.headersSent) return res.destroy();
       if (idem && n < 2 && RETRY.has(code)) return setTimeout(() => attempt(n + 1), 150);
-      errorPage(res, 502, e.message === 'blocked-address' ? 'العنوان ده غير مسموح' : 'مقدرتش أوصل للموقع (' + code + ')');
+      errorPage(res, 502, e.message === 'blocked-address' ? 'العنوان ده غير مسموح' : 'مقدرتش أوصل للموقع', { code, host: target.hostname });
     });
     if (idem) up.end(); else req.pipe(up);
   };
@@ -479,8 +503,10 @@ function handleAdmin(req, res, url, cookies, ip) {
   if (url === '/_admin/api/keys' && req.method === 'GET') return sendJson(res, 200, { keys: store.list(), persistent: store.persistent });
   if (url === '/_admin/api/keys' && req.method === 'POST')
     return readBody(req, 4000, body => { try {
-      const d = JSON.parse(body || '{}'), { key, rec } = store.create(d);
-      sendJson(res, 200, { key, id: rec.id });
+      const d = JSON.parse(body || '{}');
+      if (d.key && eq(sha(String(d.key).trim()), sha(ADMIN_KEY))) return sendJson(res, 400, { error: 'ده نفس مفتاح الأدمن، اختار غيره' });
+      const r = store.create(d); if (r.err) return sendJson(res, 400, { error: r.err });
+      sendJson(res, 200, { key: r.key, id: r.rec.id });
     } catch { sendJson(res, 400, { error: 'bad request' }); } });
   const m = url.match(/^\/_admin\/api\/keys\/([a-f0-9]{10})$/);
   if (m && req.method === 'POST')
