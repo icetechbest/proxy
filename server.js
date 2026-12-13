@@ -576,4 +576,4 @@ const server = http.createServer((req, res) => {
   handleProxy(req, res, sid, setSid, target);
 });
 server.on('upgrade', handleUpgrade);
-server.listen(PORT, () => console.log(`[v2.3] Proxy running on port ${PORT} (${SUB ? 'subdomain mode: *.' + BASE : 'path mode'}) | keys: ${ADMIN_KEY ? 'on' : 'OFF'} | js-rewrite: ${JS_REWRITE ? 'on' : 'off'} | searxng: ${SEARX ? 'on' : 'off'} | data: ${DATA_DIR}`));
+server.listen(PORT, () => console.log(`[v2.4] Proxy running on port ${PORT} (${SUB ? 'subdomain mode: *.' + BASE : 'path mode'}) | keys: ${ADMIN_KEY ? 'on' : 'OFF'} | js-rewrite: ${JS_REWRITE ? 'on' : 'off'} | searxng: ${SEARX ? 'on' : 'off'} | data: ${DATA_DIR}`));

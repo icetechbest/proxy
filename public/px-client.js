@@ -101,6 +101,21 @@
   const xo = xo0; XMLHttpRequest.prototype.open = function (m, u, ...r) { return xo.call(this, m, px(u), ...r); };
   const wo = window.open; window.open = function (u, ...r) { return wo.call(this, px(u), ...r); };
   if (navigator.sendBeacon) { const sb = navigator.sendBeacon.bind(navigator); navigator.sendBeacon = (u, d) => sb(px(u), d); }
+  // سكربتات Google بتقرا عنوانها (script.src) عشان تحمّل باقي الملفات: لازم تشوف العنوان الأصلي مش /_px/
+  const unpx = v => {
+    try {
+      if (SUB || !v) return v; const a = new URL(v, location.href);
+      if (a.origin !== location.origin || !a.pathname.startsWith(P)) return v;
+      const s = a.pathname.slice(P.length).replace(/-/g, '+').replace(/_/g, '/');
+      const real = new TextDecoder().decode(Uint8Array.from(atob(s), x => x.charCodeAt(0)));
+      return /^https?:\/\//i.test(real) ? real + a.search + a.hash : v;
+    } catch { return v; }
+  };
+  const ga = Element.prototype.getAttribute;
+  Element.prototype.getAttribute = function (n) {
+    const v = ga.call(this, n), k = String(n).toLowerCase();
+    return (k === 'src' && this.tagName === 'SCRIPT') || (k === 'href' && this.tagName === 'LINK') ? unpx(v) : v;
+  };
   // attributes & properties
   const A = { href: 1, src: 1, action: 1, poster: 1, formaction: 1 };
   const sa = Element.prototype.setAttribute;
@@ -108,7 +123,8 @@
   for (const [C, p] of [[HTMLAnchorElement, 'href'], [HTMLImageElement, 'src'], [HTMLScriptElement, 'src'], [HTMLLinkElement, 'href'],
     [HTMLIFrameElement, 'src'], [HTMLFormElement, 'action'], [HTMLSourceElement, 'src'], [HTMLMediaElement, 'src']]) {
     const d = Object.getOwnPropertyDescriptor(C.prototype, p); if (!d || !d.set) continue;
-    Object.defineProperty(C.prototype, p, { get: d.get, set(v) { d.set.call(this, px(v)); }, configurable: true });
+    const get = (C === HTMLScriptElement || C === HTMLLinkElement) ? function () { return unpx(d.get.call(this)); } : d.get;
+    Object.defineProperty(C.prototype, p, { get, set(v) { d.set.call(this, px(v)); }, configurable: true });
   }
   for (const k of ['pushState', 'replaceState']) {
     const o = history[k];
