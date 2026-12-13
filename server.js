@@ -207,6 +207,7 @@ function rewriteHtml(html, base) {
   // محتوى السكربتات يتشال مؤقتاً عشان تعديل خصائص الـ HTML مايكسرش الكود
   const bodies = [];
   html = html.replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi, (m, open, body, close) => `${open}\u0000S${bodies.push(body) - 1}\u0000${close}`);
+  html = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?content-security-policy[^>]*>/gi, '');
   html = html.replace(/<base\s[^>]*href\s*=\s*["']?([^"'\s>]+)["']?[^>]*>/i, (m, h) => { try { b = new URL(h, base).href; } catch {} return ''; });
   html = html.replace(/\s(?:integrity|nonce|crossorigin)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, '');
   html = html.replace(/(\s(?:href|src|action|formaction|poster|data|background)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
@@ -245,7 +246,7 @@ function rewriteHtml(html, base) {
 // ---------- Proxy core ----------
 const STRIP = new Set(['content-security-policy', 'content-security-policy-report-only', 'x-frame-options', 'strict-transport-security',
   'set-cookie', 'location', 'link', 'alt-svc', 'report-to', 'nel', 'permissions-policy', 'cross-origin-opener-policy',
-  'cross-origin-embedder-policy', 'cross-origin-resource-policy', 'connection', 'keep-alive', 'transfer-encoding']);
+  'cross-origin-embedder-policy', 'cross-origin-resource-policy', 'clear-site-data', 'reporting-endpoints', 'document-policy', 'require-document-policy', 'origin-agent-cluster', 'connection', 'keep-alive', 'transfer-encoding']);
 
 function errorPage(res, code, msg) {
   if (res.headersSent) return res.end();
@@ -277,7 +278,7 @@ function resolveTarget(req) {
     if (!req.url.startsWith(PREFIX)) return null;
     const [p, q] = req.url.slice(PREFIX.length).split(/\?(.*)/s);
     const t = new URL(dec(p));
-    if (q && req.method === 'GET') t.search = t.search ? t.search + '&' + q : '?' + q;
+    if (q) t.search = t.search ? t.search + '&' + q : '?' + q;
     return t;
   } catch { return 'invalid'; }
 }
@@ -360,6 +361,7 @@ function handleProxy(req, res, sid, setSid, target) {
         delete out['content-encoding']; delete out['content-length']; delete out['etag'];
         out['content-type'] = (isHtml ? 'text/html' : isJs ? 'application/javascript' : 'text/css') + '; charset=utf-8';
         if (!isJs) out['cache-control'] = 'no-store';
+        if (isHtml) console.log('[page]', ur.statusCode, target.origin + target.pathname.slice(0, 80));
         res.writeHead(ur.statusCode, out); res.end(text);
       } catch (e) { console.error('[rewrite]', target.href.slice(0, 120), e && e.message); errorPage(res, 502, 'فشل تعديل الصفحة'); }
     });
@@ -574,4 +576,4 @@ const server = http.createServer((req, res) => {
   handleProxy(req, res, sid, setSid, target);
 });
 server.on('upgrade', handleUpgrade);
-server.listen(PORT, () => console.log(`[v2.2] Proxy running on port ${PORT} (${SUB ? 'subdomain mode: *.' + BASE : 'path mode'}) | keys: ${ADMIN_KEY ? 'on' : 'OFF'} | js-rewrite: ${JS_REWRITE ? 'on' : 'off'} | searxng: ${SEARX ? 'on' : 'off'} | data: ${DATA_DIR}`));
+server.listen(PORT, () => console.log(`[v2.3] Proxy running on port ${PORT} (${SUB ? 'subdomain mode: *.' + BASE : 'path mode'}) | keys: ${ADMIN_KEY ? 'on' : 'OFF'} | js-rewrite: ${JS_REWRITE ? 'on' : 'off'} | searxng: ${SEARX ? 'on' : 'off'} | data: ${DATA_DIR}`));
