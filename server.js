@@ -324,6 +324,7 @@ function handleProxy(req, res, sid, setSid, target) {
   res.on('close', () => { if (!res.writableEnded && cur) cur.destroy(); });
 
   const onResponse = ur => {
+    if (ur.statusCode >= 400) console.log('[upstream]', ur.statusCode, req.method, target.origin + target.pathname.slice(0, 100));
     const sc = ur.headers['set-cookie']; if (sc) storeCookies(jar, host, sc);
     const out = {};
     for (const [k, v] of Object.entries(ur.headers)) if (!STRIP.has(k)) out[k] = v;
@@ -536,6 +537,11 @@ const server = http.createServer((req, res) => {
     res.writeHead(401); return res.end('Unauthorized');
   }
 
+  if (url === '/_log' && req.method === 'POST') {
+    if (limited(ip)) { res.writeHead(429); return res.end(); }
+    return readBody(req, 2000, b => { console.log('[client]', b.replace(/[\r\n]+/g, ' ').slice(0, 600)); res.writeHead(204); res.end(); });
+  }
+
   if (!sub) {
     const sec = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
     if (STATIC[url]) { res.writeHead(200, { ...sec, 'content-type': STATIC[url][1], 'cache-control': 'no-cache', ...(STATIC[url][2] || {}) }); return res.end(STATIC[url][0]); }
@@ -568,4 +574,4 @@ const server = http.createServer((req, res) => {
   handleProxy(req, res, sid, setSid, target);
 });
 server.on('upgrade', handleUpgrade);
-server.listen(PORT, () => console.log(`Proxy running on port ${PORT} (${SUB ? 'subdomain mode: *.' + BASE : 'path mode'}) | keys: ${ADMIN_KEY ? 'on' : 'OFF'} | js-rewrite: ${JS_REWRITE ? 'on' : 'off'} | searxng: ${SEARX ? 'on' : 'off'} | data: ${DATA_DIR}`));
+server.listen(PORT, () => console.log(`[v2.2] Proxy running on port ${PORT} (${SUB ? 'subdomain mode: *.' + BASE : 'path mode'}) | keys: ${ADMIN_KEY ? 'on' : 'OFF'} | js-rewrite: ${JS_REWRITE ? 'on' : 'off'} | searxng: ${SEARX ? 'on' : 'off'} | data: ${DATA_DIR}`));

@@ -1,6 +1,16 @@
 (() => {
   const realLoc = location, swRegister = window.ServiceWorkerContainer && ServiceWorkerContainer.prototype.register;
   const P = '/_px/'; let B = (window.__PX || {}).base || location.href;
+  // أخطاء المتصفح بتتبعت للوج السيرفر (سطور [client])
+  const beacon = navigator.sendBeacon && navigator.sendBeacon.bind(navigator); let sent = 0;
+  const report = (t, m) => { try { if (beacon && sent++ < 30) beacon('/_log', (t + ' | ' + String(B).split('?')[0].slice(0, 80) + ' | ' + m).slice(0, 600)); } catch {} };
+  report('start', 'px-client loaded');
+  addEventListener('error', e => {
+    const el = e.target;
+    if (el && el !== window && el.tagName) report('load-fail', el.tagName + ' ' + String(el.src || el.href || '').split('?')[0].slice(-200));
+    else report('error', e.message + ' @ ' + String(e.filename || '').split('?')[0].slice(-120) + ':' + e.lineno + ':' + e.colno);
+  }, true);
+  addEventListener('unhandledrejection', e => report('rejection', String((e.reason && (e.reason.stack || e.reason.message)) || e.reason)));
   const enc = s => { const b = new TextEncoder().encode(s); let x = ''; b.forEach(c => x += String.fromCharCode(c)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
   const skip = /^(#|data:|javascript:|mailto:|tel:|blob:|about:)/i;
   const SUB = (window.__PX || {}).sub, ROOT = SUB ? `${SUB.scheme}://${SUB.base}${SUB.port}` : '';
