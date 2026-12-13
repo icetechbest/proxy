@@ -204,6 +204,9 @@ function rewriteCss(css, base) {
 }
 function rewriteHtml(html, base) {
   let b = base;
+  // محتوى السكربتات يتشال مؤقتاً عشان تعديل خصائص الـ HTML مايكسرش الكود
+  const bodies = [];
+  html = html.replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi, (m, open, body, close) => `${open}\u0000S${bodies.push(body) - 1}\u0000${close}`);
   html = html.replace(/<base\s[^>]*href\s*=\s*["']?([^"'\s>]+)["']?[^>]*>/i, (m, h) => { try { b = new URL(h, base).href; } catch {} return ''; });
   html = html.replace(/\s(?:integrity|nonce|crossorigin)(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?/gi, '');
   html = html.replace(/(\s(?:href|src|action|formaction|poster|data|background)\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi,
@@ -221,11 +224,6 @@ function rewriteHtml(html, base) {
   });
   html = html.replace(/(<style[^>]*>)([\s\S]*?)(<\/style>)/gi, (m, a, c, z) => a + rewriteCss(c, b) + z);
   if (JS_REWRITE) {
-    html = html.replace(/(<script\b([^>]*)>)([\s\S]*?)(<\/script>)/gi, (m, open, attrs, body, close) => {
-      const t = (attrs.match(/\stype\s*=\s*["']?([^"'\s>]+)/i) || [])[1];
-      if (t && !/^(module|(text|application)\/(x-)?(java|ecma)script)$/i.test(t)) return m;
-      return open + rewriteJs(body) + close;
-    });
     const unesc = v => v.replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
     html = html.replace(/(\son[a-z]+\s*=\s*)(?:"([^"]*)"|'([^']*)')/gi, (m, pre, a, s2) => {
       const v = a ?? s2, q = a != null ? '"' : "'"; if (!/location/.test(v)) return m;
@@ -234,6 +232,12 @@ function rewriteHtml(html, base) {
     });
   }
   html = html.replace(/(\sstyle\s*=\s*)"([^"]*)"/gi, (m, pre, c) => pre + '"' + rewriteCss(c, b) + '"');
+  html = html.replace(/(<script\b([^>]*)>)\u0000S(\d+)\u0000/gi, (m, open, attrs, i) => {
+    const body = bodies[+i];
+    const t = (attrs.match(/\stype\s*=\s*["']?([^"'\s>]+)/i) || [])[1];
+    const isCode = !t || /^(module|(text|application)\/(x-)?(java|ecma)script)$/i.test(t);
+    return open + (JS_REWRITE && isCode ? rewriteJs(body) : body);
+  });
   const tag = `<script>window.__PX=${JSON.stringify({ base: b, sub: SUB ? { base: BASE, scheme: SCHEME, port: PUBPORT } : null }).replace(/</g, '\\u003c')}</script><script src="${SUB ? SCHEME + '://' + BASE + PUBPORT : ''}/px-client.js"></script>`;
   return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
 }
@@ -297,6 +301,8 @@ function upstreamHeaders(req, target, jar) {
   try { h.referer = m ? dec(m[1]) : target.origin + '/'; } catch { h.referer = target.origin + '/'; }
   if (req.headers.origin) h.origin = target.origin;
   const ck = cookieHeader(jar, target); if (ck) h.cookie = ck;
+  for (const k in req.headers) if (/^(x-youtube-|x-goog-|x-requested-with$|x-csrf-token$|authorization$)/.test(k)) h[k] = req.headers[k];
+  if (req.headers['x-origin']) h['x-origin'] = target.origin;
   return h;
 }
 
@@ -307,7 +313,7 @@ function handleProxy(req, res, sid, setSid, target) {
   const jar = jarFor(sid);
   const h = upstreamHeaders(req, target, jar);
   h['accept-encoding'] = 'gzip, deflate, br';
-  for (const k of ['content-type', 'content-length', 'range', 'if-range', 'if-none-match', 'if-modified-since']) if (req.headers[k]) h[k] = req.headers[k];
+  for (const k of ['content-type', 'content-encoding', 'content-length', 'range', 'if-range', 'if-none-match', 'if-modified-since']) if (req.headers[k]) h[k] = req.headers[k];
   if (req.headers.range) h['accept-encoding'] = 'identity';   // الميديا: مفيش ضغط عشان الـ range يشتغل صح
   const MEDIA_TO = 180000;
 

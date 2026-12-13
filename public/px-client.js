@@ -26,6 +26,7 @@
   }
   function px(u) {
     if (u == null) return u;
+    if (window.TrustedScriptURL && u instanceof TrustedScriptURL) u = String(u);   // YouTube بيحط src بالنوع ده
     if (typeof u !== 'string') { if (u instanceof URL) u = u.href; else return u; }
     u = u.trim(); if (!u || skip.test(u) || (!SUB && u.startsWith(P))) return u;
     try {
