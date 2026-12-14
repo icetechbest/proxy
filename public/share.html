@@ -57,6 +57,8 @@ h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600}
         <label>كود غرفة (اختياري)<input id="room" maxlength="12" dir="ltr" placeholder="مثلاً: ab12cd" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:150px"></label>
         <button class="btn g sm" id="rj">انضم</button><button class="btn g sm" id="rr">🎲 كود جديد</button>
       </div>
+      <div class="row" style="margin-top:12px"><button class="btn g sm" id="lan">⚡ تسريع النقل على الشبكة المحلية</button><span class="hint" id="lanst" style="margin:0"></span></div>
+      <div class="hint">لو النقل المباشر بطيء (أقل من 1 ميجا/ثانية) اضغط الزر ده على <b>الجهازين</b> ووافق على إذن الميكروفون. مفيش تسجيل خالص، الإذن بس بيخلّي المتصفح يكشف عنوان الجهاز المحلي فالنقل يبقى جوه الراوتر.</div>
       <div class="hint">الأجهزة اللي على نفس الواي فاي بتظهر لبعض لوحدها. لو الأجهزة مش بتظهر (شبكتين مختلفتين، أو إعدادات الشبكة)، اكتبوا <b>نفس كود الغرفة</b> في الجهازين.</div>
     </div>
 
@@ -259,7 +261,12 @@ function paint(){const box=$('#txl');box.innerHTML='';$('#txc').hidden=tx.size==
     if(live&&t.total>0&&['sending','receiving','relay'].includes(t.status)){const b=el('div','bar'),i=el('i');i.style.width=Math.min(100,t.sent/t.total*100)+'%';b.append(i);r.append(b)}
     const links=t.links.filter(Boolean);if(links.length){const fl=el('div','fl');links.forEach(a=>fl.append(a));r.append(fl)}
     box.append(r)}}
-init();
+async function lan(ask){const st=$('#lanst');
+  try{const m=await navigator.mediaDevices.getUserMedia({audio:true});m.getTracks().forEach(t=>t.stop());LS.set('px_lan',1);st.textContent='✓ متفعّل على الجهاز ده';return true}
+  catch(e){st.textContent=ask?'مقدرتش أفعّله (الإذن اترفض أو المتصفح مش بيدعمه)':'';return false}}
+$('#lan').onclick=()=>lan(true);
+async function lanAuto(){try{if(LS.get('px_lan',0)&&navigator.permissions){const r=await navigator.permissions.query({name:'microphone'});if(r.state==='granted')lan(false)}}catch{}}
+init();lanAuto();
 </script>
 </body>
 </html>

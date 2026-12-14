@@ -119,7 +119,7 @@ function save(){LS.set('px_tabs',{active,tabs:tabs.map(({id,url,title})=>({id,ur
 
 function mkFrame(t,src){
   let f=frames.get(t.id);
-  if(!f){f=document.createElement('iframe');f.allow='fullscreen; autoplay; clipboard-write; encrypted-media';f.referrerPolicy='no-referrer';
+  if(!f){f=document.createElement('iframe');f.allow='fullscreen; autoplay; clipboard-write; encrypted-media'+(src==='/_share'?'; microphone':'');f.referrerPolicy='no-referrer';
     f.onload=()=>{t.loading=false;render();if(t.id===active)bar()};$('#views').append(f);frames.set(t.id,f)}
   t.loading=true;f.src=src;return f}
 function nav(t,url){t.url=url;t.title=url==='nexview://share'?'نقل الملفات':'';t.fav='';mkFrame(t,GO(url));select(t.id);render();save()}
