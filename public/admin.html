@@ -20,7 +20,7 @@ button.g{background:#1a2145;color:#cfd6f5;font-weight:500}button.r{background:#3
 .tw{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:820px}th,td{padding:12px 8px;text-align:start;border-bottom:1px solid var(--bd);font-size:14px;white-space:nowrap}tr:last-child td{border-bottom:0}th{color:var(--mut);font-weight:500;font-size:13px}
 td .note{display:block;color:var(--mut);font-size:12px;margin-top:2px;max-width:240px;overflow:hidden;text-overflow:ellipsis}
 .pill{padding:3px 11px;border-radius:99px;font-size:12px}.active{background:#143d27;color:var(--ok)}.disabled{background:#3d1e1e;color:var(--bad)}.expired{background:#3d3012;color:var(--warn)}
-.acts{display:flex;gap:5px;flex-wrap:wrap;max-width:300px;white-space:normal}.hint{direction:ltr;unicode-bidi:plaintext;color:var(--mut);font-family:ui-monospace,monospace}
+.acts{display:flex;gap:5px;flex-wrap:wrap;max-width:300px;white-space:normal}.hint{direction:ltr;unicode-bidi:plaintext;color:var(--mut);font-family:ui-monospace,monospace}td.hint{text-align:right}
 .row{display:flex;justify-content:space-between;align-items:center;gap:14px}.sub{color:var(--mut);font-size:13px;margin-top:4px;line-height:1.6}h3.t{margin:0 0 12px;font-size:16px}
 .sw{position:relative;width:54px;height:30px;flex:none;display:block}.sw input{opacity:0;width:0;height:0;position:absolute}.sw span{position:absolute;inset:0;background:#1a2145;border:1px solid var(--bd);border-radius:99px;cursor:pointer;transition:.2s}
 .sw span::before{content:"";position:absolute;width:22px;height:22px;top:3px;inset-inline-start:3px;background:#8f97b8;border-radius:50%;transition:.2s}
@@ -38,7 +38,12 @@ td .tops{display:block;color:var(--mut);font-size:12px;margin-top:2px;direction:
 </style></head><body><div class="w">
 <div class="top"><div class="br"><img src="__LOGO__" alt=""><div><h1>NEXVIEW</h1><small>لوحة الأدمن · المفاتيح · By Eyad Wael</small></div></div><div style="display:flex;gap:8px"><button class="g" onclick="location.href='/'">المتصفح</button><button class="g" onclick="logout()">خروج</button></div></div>
 <div class="card"><div class="stats" id="st"></div></div>
+<div class="card"><h3 class="t">🟢 المتصلين الآن <span class="sub" id="onc"></span></h3><div class="sub">اللي كان نشط في آخر 5 دقايق. «بيفتح إيه» بيعتمد على سجل المواقع.</div>
+<div class="tw mini"><table><thead><tr><th>مين</th><th>IP</th><th>آخر موقع</th><th>آخر نشاط</th><th>الأجهزة</th></tr></thead><tbody id="ont"></tbody></table><div id="one" class="em" style="display:none">مفيش حد متصل دلوقتي.</div></div></div>
 <div class="card"><div class="row"><div><b>🌍 مفتوح للجميع (من غير كود)</b><div class="sub" id="mdesc"></div></div><label class="sw"><input type="checkbox" id="open"><span></span></label></div></div>
+<div class="card"><h3 class="t">🚧 حدود الزوار (من غير مفتاح)</h3><div class="sub">بتنطبق على الزوار بس لما الموقع يبقى «مفتوح للجميع». أصحاب المفاتيح والأدمن من غير حدود. اكتب <b>0</b> لإلغاء الحد. الحدود بتتحسب لكل IP، وبتتصفّر لو السيرفر عمل restart.</div>
+<form id="glf"><label>الاستهلاك اليومي لكل IP (ميجابايت)<input id="glmb" type="number" min="0" step="50" style="width:200px"></label><label>أقصى طلبات في الدقيقة لكل IP<input id="glrt" type="number" min="0" step="10" style="width:200px"></label><button>حفظ الحدود</button></form>
+<div class="sub" id="gls"></div></div>
 <div class="card"><form id="f">
 <label>اسم المفتاح (لمين؟)<input id="label" placeholder="مثلاً: أحمد" maxlength="60" required></label>
 <label>المفتاح (فاضي = عشوائي)<input id="ck" placeholder="اكتب مفتاح مخصوص" dir="ltr" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:210px"></label>
@@ -53,7 +58,7 @@ td .tops{display:block;color:var(--mut);font-size:12px;margin-top:2px;direction:
 <div class="sub" id="usub"></div>
 <div class="tw mini"><table><thead><tr><th>الموقع</th><th>الطلبات</th><th>الحجم</th></tr></thead><tbody id="ut"></tbody></table><div id="ue" class="em" style="display:none">مفيش استهلاك متسجّل لسه.</div></div></div>
 <div class="card" id="gcard"><h3 class="t">👥 الزوار من غير مفتاح</h3><div class="sub">بيظهروا هنا لما تفتح الموقع للجميع. تقدر تحظر أي IP منهم.</div>
-<div class="tw mini"><table><thead><tr><th>IP</th><th>الطلبات</th><th>الاستهلاك</th><th>أول ظهور</th><th>آخر ظهور</th><th></th></tr></thead><tbody id="gt"></tbody></table><div id="ge" class="em" style="display:none">مفيش زوار لسه.</div></div></div>
+<div class="tw mini"><table><thead><tr><th>IP</th><th>الطلبات</th><th>الاستهلاك</th><th>اليوم</th><th>أول ظهور</th><th>آخر ظهور</th><th></th></tr></thead><tbody id="gt"></tbody></table><div id="ge" class="em" style="display:none">مفيش زوار لسه.</div></div></div>
 <div class="card"><h3 class="t">🚫 الحظر</h3>
 <form id="bf"><label>عنوان IP<input id="bip" dir="ltr" placeholder="مثلاً 41.35.10.20" required style="width:200px"></label><label>السبب (اختياري)<input id="brs" maxlength="80" style="width:220px"></label><button class="r">🚫 حظر</button></form>
 <div class="sub">الحظر بالـIP: ممكن يشمل ناس تانية على نفس الشبكة (خصوصًا نت الموبايل). المحظور بيشوف صفحة «تم حظر الوصول».</div>
@@ -84,7 +89,7 @@ const dt=t=>t?new Date(t).toLocaleDateString('ar-EG'):'بلا نهاية';
 const ST={active:'شغال',disabled:'معطّل',expired:'منتهي'};
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 async function load(){
-  const {keys,persistent,settings,bans,guests,blocked,staticBlocked,stats}=await api('keys');renderExtra(settings,bans,guests);renderMore(blocked,staticBlocked,stats,settings);const tb=$('#tb');tb.innerHTML='';
+  const {online,keys,persistent,settings,bans,guests,blocked,staticBlocked,stats}=await api('keys');renderOnline(online);renderExtra(settings,bans,guests);renderMore(blocked,staticBlocked,stats,settings);const tb=$('#tb');tb.innerHTML='';
   $('#em').style.display=keys.length?'none':'block';
   const act=keys.filter(k=>k.status==='active').length, req=keys.reduce((a,k)=>a+k.requests,0), dev=keys.reduce((a,k)=>a+k.devices,0);
   $('#st').innerHTML='';for(const [n,v] of [['المفاتيح',keys.length],['شغالة',act],['الأجهزة',dev],['الطلبات',req.toLocaleString('en')]]){const d=el('div');d.append(el('b',v),el('span',n));$('#st').append(d)}
@@ -104,6 +109,9 @@ async function load(){
     b('حذف','r',()=>{if(confirm('تحذف المفتاح "'+k.label+'" نهائياً؟'))run(k.id,'delete')});
     a.append(w);tr.append(a);tb.append(tr)}
 }
+function renderOnline(on){const t=$('#ont');t.innerHTML='';$('#one').style.display=on.length?'none':'block';$('#onc').textContent=on.length?'('+on.length+')':'';
+  for(const x of on){const tr=el('tr');tr.append(el('td',(x.kind==='key'?'🔑 ':'👤 ')+x.name),el('td',x.ip||'—','hint'),el('td',x.site||'—','hint'),el('td',ago(x.last)),el('td',String(x.devices)));t.append(tr)}}
+$('#glf').onsubmit=async e=>{e.preventDefault();try{await api('settings',{guestMB:$('#glmb').value||0,guestRate:$('#glrt').value||0});toast('اتحفظت الحدود ✓');load()}catch(x){toast('خطأ: '+x.message)}};
 let smCtx=null;
 async function openSites(q,name,ctx){smCtx=ctx;try{const r=await fetch('/_admin/api/sites?'+q,{headers:{'x-px-admin':'1'}});const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
   $('#smt').textContent='🌐 '+name;$('#sms').textContent=j.sites.length+' موقع';$('#smb').innerHTML='';$('#sme').style.display=j.sites.length?'none':'block';
@@ -125,12 +133,12 @@ function renderMore(blocked,sb,stats,st){
 }
 async function banIp(ip,reason){if(!confirm('تحظر '+ip+' ؟'))return;try{await api('ban',{ip,reason});toast('اتحظر ✓');load()}catch(e){toast('خطأ: '+e.message)}}
 function renderExtra(st,bans,guests){
-  const o=$('#open');o.checked=!!st.open;$('#logon').checked=st.logSites!==false;$('#logd').value=String(st.logDays||14);
+  const o=$('#open');o.checked=!!st.open;$('#logon').checked=st.logSites!==false;if(document.activeElement.id!=='glmb')$('#glmb').value=st.guestMB||0;if(document.activeElement.id!=='glrt')$('#glrt').value=st.guestRate||0;$('#gls').textContent=(st.guestMB>0?'الحد اليومي: '+st.guestMB+' MB':'مفيش حد استهلاك')+' · '+(st.guestRate>0?'الطلبات: '+st.guestRate+'/دقيقة':'مفيش حد طلبات');$('#logd').value=String(st.logDays||14);
   $('#mdesc').innerHTML=st.open?'<b class="warn">مفتوح دلوقتي:</b> أي حد يدخل الرابط يستخدم الموقع من غير مفتاح. المفاتيح لسه شغالة.':'مقفول: محتاج مفتاح للدخول.';
   const bt=$('#bt');bt.innerHTML='';$('#be').style.display=bans.length?'none':'block';
   for(const x of bans){const tr=el('tr');tr.append(el('td',x.ip,'hint'),el('td',x.reason||'—'),el('td',dt(x.at)));const td=el('td');const b=el('button','فك الحظر','sm g');b.onclick=async()=>{try{await api('unban',{ip:x.ip});load()}catch(e){toast('خطأ: '+e.message)}};td.append(b);tr.append(td);bt.append(tr)}
   const gt=$('#gt');gt.innerHTML='';$('#ge').style.display=guests.length?'none':'block';
-  for(const g of guests){const tr=el('tr');tr.append((()=>{const t=el('td',g.ip,'hint');if(g.top&&g.top.length)t.append(el('span','🌐 '+g.top.join(' · '),'tops'));return t})(),el('td',g.n.toLocaleString('en')),el('td',fmt(g.b)),el('td',ago(g.first)),el('td',ago(g.last)));const td=el('td');
+  for(const g of guests){const tr=el('tr');tr.append((()=>{const t=el('td',g.ip,'hint');if(g.top&&g.top.length)t.append(el('span','🌐 '+g.top.join(' · '),'tops'));return t})(),el('td',g.n.toLocaleString('en')),el('td',fmt(g.b)),el('td',fmt(g.day)+(g.limited?' 🚧':'')),el('td',ago(g.first)),el('td',ago(g.last)));const td=el('td');
     {const sb=el('button','المواقع','sm g');sb.onclick=()=>openSites('ip='+encodeURIComponent(g.ip),g.ip,{ip:g.ip});td.append(sb)}
     if(g.banned)td.append(el('span','محظور','pill disabled'));else{const b=el('button','🚫 حظر','sm r');b.onclick=()=>banIp(g.ip,'زائر');td.append(b)}tr.append(td);gt.append(tr)}
 }

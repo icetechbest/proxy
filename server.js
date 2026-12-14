@@ -498,6 +498,19 @@ function guestSeen(ip) {
   if (!g) { g = { first: now, last: now, n: 0, b: 0 }; guests.set(ip, g); if (guests.size > 500) guests.delete(guests.keys().next().value); }
   g.last = now; g.n++;
 }
+// حدود الزوار (من غير مفتاح): استهلاك يومي (نافذة 24 ساعة) + طلبات/دقيقة. الأدمن بيتحكم فيهم من اللوحة، و0 = من غير حد.
+const gh = new Map(); setInterval(() => gh.clear(), 60000).unref();
+function guestDay(g) { const now = Date.now(); if (!g.dayStart || now - g.dayStart > 864e5) { g.dayStart = now; g.day = 0; } return g; }
+function guestOver(ip) {
+  const g = guests.get(ip), L = store.settings.guestMB; if (!g || !(L > 0)) return false;
+  guestDay(g); return (g.day || 0) >= L * 1048576;
+}
+function limitPage(res, ip, kind) {
+  const g = guests.get(ip), hrs = g && g.dayStart ? Math.max(1, Math.ceil((g.dayStart + 864e5 - Date.now()) / 36e5)) : 24;
+  const txt = kind === 'rate' ? 'طلباتك كتير في وقت قصير. استنى دقيقة وجرّب تاني.' : 'وصلت للحد اليومي للاستخدام من غير مفتاح (' + store.settings.guestMB + ' MB). بيتجدد بعد حوالي ' + hrs + ' ساعة.';
+  res.writeHead(429, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'retry-after': kind === 'rate' ? '60' : String(hrs * 3600) });
+  res.end('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><body dir=rtl style="margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;font-family:system-ui,Tahoma,sans-serif;color:#eef1fb;text-align:center;background:radial-gradient(520px 300px at 50% 0,#f5a52430,transparent 70%),#070912"><div style="max-width:400px;padding:28px 22px;border-radius:24px;background:#ffffff09;border:1px solid #222a4a"><div style="font-size:44px">🚧</div><h2 style="margin:10px 0 6px">وصلت للحد</h2><p style="margin:0;color:#8f97b8;font-size:14px;line-height:1.8">' + txt + (kind === 'rate' ? '' : '<br>للاستخدام من غير حد، ادخل بمفتاح.') + '</p>' + (kind === 'rate' ? '' : '<a target=_top href="' + ROOT_URL + '/_login" style="display:inline-block;margin-top:16px;padding:11px 22px;border-radius:14px;color:#fff;text-decoration:none;font-weight:600;background:linear-gradient(135deg,#38bdf8,#5b6cff 50%,#8b5cf6)">🔑 عندي مفتاح</a>') + '</div>');
+}
 function banPage(res) {
   res.writeHead(403, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
   res.end('<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>NEXVIEW</title><body dir=rtl style="margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;font-family:system-ui,Tahoma,sans-serif;color:#eef1fb;text-align:center;background:radial-gradient(520px 300px at 50% 0,#e5484d33,transparent 70%),#070912"><div style="max-width:380px;padding:28px 22px;border-radius:24px;background:#ffffff09;border:1px solid #222a4a"><div style="font-size:46px">🚫</div><h2 style="margin:10px 0 6px">تم حظر الوصول</h2><p style="margin:0;color:#8f97b8;font-size:14px;line-height:1.7">تم حظر عنوانك من استخدام الخدمة. لو شايف إن ده حصل بالغلط، كلّم صاحب الخدمة.</p></div>');
@@ -542,8 +555,12 @@ function handleAdmin(req, res, url, cookies, ip) {
   if (url === '/_admin') return sendHtml(res, 200, ADMIN_HTML, { 'x-frame-options': 'DENY' });
   if (req.headers['x-px-admin'] !== '1') return sendJson(res, 403, { error: 'forbidden' });
   if (url === '/_admin/api/keys' && req.method === 'GET') {
-    const gl = [...guests].sort((a, b) => b[1].last - a[1].last).slice(0, 100).map(([gip, g]) => ({ ip: gip, n: g.n, b: g.b || 0, top: store.sitesOf(g.sites).sort((a, b) => b.n - a.n).slice(0, 3).map(x => x.host), first: g.first, last: g.last, banned: store.isBanned(gip) }));
-    return sendJson(res, 200, { keys: store.list(), persistent: store.persistent, settings: store.settings, bans: store.data.bans, guests: gl, blocked: store.data.blocked, staticBlocked: BLOCK.length, stats: { since: store.data.stats.since, total: store.data.stats.total, top: store.topHosts(12) } });
+    const gl = [...guests].sort((a, b) => b[1].last - a[1].last).slice(0, 100).map(([gip, g]) => ({ ip: gip, n: g.n, b: g.b || 0, day: guestDay(g).day || 0, limited: guestOver(gip), top: store.sitesOf(g.sites).sort((a, b) => b.n - a.n).slice(0, 3).map(x => x.host), first: g.first, last: g.last, banned: store.isBanned(gip) }));
+    const cut = Date.now() - 300000, online = [];
+    for (const k of store.data.keys) if (k.lastUsed > cut) { const ss = store.sitesOf(k.sites); online.push({ kind: 'key', name: k.label, ip: k.lastIp || '', last: k.lastUsed, site: ss[0] ? ss[0].host : '', devices: Object.values(k.sessions).filter(t => t > cut).length }); }
+    for (const [gip, g] of guests) if (g.last > cut) { const ss = store.sitesOf(g.sites); online.push({ kind: 'guest', name: 'زائر', ip: gip, last: g.last, site: ss[0] ? ss[0].host : '', devices: 1 }); }
+    online.sort((a, b) => b.last - a.last);
+    return sendJson(res, 200, { online, keys: store.list(), persistent: store.persistent, settings: store.settings, bans: store.data.bans, guests: gl, blocked: store.data.blocked, staticBlocked: BLOCK.length, stats: { since: store.data.stats.since, total: store.data.stats.total, top: store.topHosts(12) } });
   }
   if ((url === '/_admin/api/block' || url === '/_admin/api/unblock') && req.method === 'POST')
     return readBody(req, 500, body => { try {
@@ -568,7 +585,7 @@ function handleAdmin(req, res, url, cookies, ip) {
       const e = store.restore(JSON.parse(body || '{}')); e ? sendJson(res, 400, { error: e }) : sendJson(res, 200, { ok: true });
     } catch { sendJson(res, 400, { error: 'الملف مش JSON صالح (أو أكبر من الحد)' }); } });
   if (url === '/_admin/api/settings' && req.method === 'POST')
-    return readBody(req, 500, body => { try { const d = JSON.parse(body || '{}'); if (typeof d.open === 'boolean') store.setOpen(d.open); if (typeof d.announce === 'string') store.setAnnounce(d.announce); if (typeof d.logSites === 'boolean' || d.logDays) store.setLog(d.logSites, +d.logDays); sendJson(res, 200, { ok: true }); } catch { sendJson(res, 400, { error: 'bad request' }); } });
+    return readBody(req, 500, body => { try { const d = JSON.parse(body || '{}'); if (typeof d.open === 'boolean') store.setOpen(d.open); if (typeof d.announce === 'string') store.setAnnounce(d.announce); if (typeof d.logSites === 'boolean' || d.logDays) store.setLog(d.logSites, +d.logDays); if ('guestMB' in d || 'guestRate' in d) store.setLimits(d.guestMB, d.guestRate); sendJson(res, 200, { ok: true }); } catch { sendJson(res, 400, { error: 'bad request' }); } });
   if ((url === '/_admin/api/ban' || url === '/_admin/api/unban') && req.method === 'POST')
     return readBody(req, 1000, body => { try {
       const d = JSON.parse(body || '{}'), bip = store.normIp(d.ip);
@@ -689,6 +706,10 @@ const server = http.createServer((req, res) => {
   if (target === 'invalid') return errorPage(res, 400, 'رابط غير صالح');
   if (limited(ip)) { res.writeHead(429, { 'retry-after': '60' }); return res.end('Too many requests'); }
   if (auth.rec) store.touch(auth, ip); else if (auth.open && ADMIN_KEY) guestSeen(ip);
+  if (auth.open && ADMIN_KEY) {
+    const R = store.settings.guestRate; if (R > 0) { const n = (gh.get(ip) || 0) + 1; gh.set(ip, n); if (n > R) return isNav(req) ? limitPage(res, ip, 'rate') : (res.writeHead(429, { 'retry-after': '60' }), res.end('Too many requests')); }
+    if (guestOver(ip)) return isNav(req) ? limitPage(res, ip, 'quota') : (res.writeHead(429, { 'retry-after': '3600' }), res.end('Daily limit reached'));
+  }
   let sid = sidFor(auth, cookies), setSid = false;
   if (!sid) { sid = crypto.randomBytes(16).toString('hex'); setSid = true; }
   if (isNav(req) && !auth.admin) { const bh = baseHost(target.hostname); if (!LOG_IGNORE.test(bh)) {
@@ -697,7 +718,7 @@ const server = http.createServer((req, res) => {
   let bytes = 0; const ow = res.write, oe = res.end, cnt = c => { if (c && typeof c !== 'function') bytes += typeof c === 'string' ? Buffer.byteLength(c) : c.length; };
   res.write = function (c, ...a) { cnt(c); return ow.call(this, c, ...a); };
   res.end = function (c, ...a) { cnt(c); return oe.call(this, c, ...a); };
-  res.on('close', () => { store.addUsage(auth.rec || null, baseHost(target.hostname), bytes); if (auth.open) { const g = guests.get(ip); if (g) g.b = (g.b || 0) + bytes; } });
+  res.on('close', () => { store.addUsage(auth.rec || null, baseHost(target.hostname), bytes); if (auth.open) { const g = guests.get(ip); if (g) { g.b = (g.b || 0) + bytes; guestDay(g); g.day = (g.day || 0) + bytes; } } });
   handleProxy(req, res, sid, setSid, target);
 });
 server.on('upgrade', handleUpgrade);
