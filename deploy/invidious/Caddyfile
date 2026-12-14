@@ -1,0 +1,9 @@
+# Caddy قدام Invidious: بيشغّل HTTPS تلقائي وبيرفض أي طلب من غير المفتاح السري.
+# غيّر inv.example.com لدومينك (A record لـ IP السيرفر)، وظبط NEX_KEY في البيئة.
+inv.example.com {
+	@denied {
+		not header X-Nex-Key {$NEX_KEY}
+	}
+	respond @denied 403
+	reverse_proxy 127.0.0.1:3000
+}
