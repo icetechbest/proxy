@@ -148,17 +148,30 @@ async function p2pFailed(t){
     try{await sig(t.peer.id,'relay-fallback',t.tid);return relaySend(t)}catch(e){return fail(t,e.message)}}
   fail(t,t.p2p?'الاتصال اتقطع':('مقدرتش أوصل مباشرة'+(t.mode==='p2p'?' (جرّب «تلقائي» أو «عن طريق السيرفر»)':' والملف أكبر من حد السيرفر أو السيرفر مقفول')))}
 async function sendFiles(t){
-  const dc=t.dc,CH=65536;t.status='sending';t.method='⚡ مباشر';t.txt='بيتبعت...';draw();dc.bufferedAmountLowThreshold=1048576;
+  const dc=t.dc,max=(t.pc.sctp&&t.pc.sctp.maxMessageSize)||65536,CH=Math.max(16384,Math.min(262144,max)),BLK=2097152,HI=8388608;
+  t.status='sending';t.method='⚡ مباشر';t.txt='بيتبعت...';t.t0=Date.now();draw();dc.bufferedAmountLowThreshold=1048576;pathInfo(t);
+  const waitLow=()=>new Promise(r=>{dc.onbufferedamountlow=()=>{dc.onbufferedamountlow=null;r()}});
   try{
     for(let i=0;i<t.files.length;i++){const f=t.files[i];dc.send(JSON.stringify({t:'file',i,name:f.name,size:f.size}));
-      for(let o=0;o<f.size;o+=CH){
+      // بنقرا الملف كتل كبيرة (4MB) وبنجهّز الكتلة اللي بعدها وإحنا بنبعت الحالية، وده بيفرق جدا على الموبايل
+      let nxt=f.size?f.slice(0,BLK).arrayBuffer():null;
+      for(let o=0;o<f.size;o+=BLK){
         if(t.cancelled||dc.readyState!=='open')return;
-        const buf=await f.slice(o,o+CH).arrayBuffer();
-        if(dc.bufferedAmount>4194304)await new Promise(r=>{dc.onbufferedamountlow=()=>{dc.onbufferedamountlow=null;r()}});
-        dc.send(buf);t.sent+=buf.byteLength;draw()}
+        const buf=await nxt;nxt=o+BLK<f.size?f.slice(o+BLK,o+2*BLK).arrayBuffer():null;
+        for(let k=0;k<buf.byteLength;k+=CH){
+          if(dc.bufferedAmount>HI)await waitLow();
+          if(t.cancelled||dc.readyState!=='open')return;
+          const n=Math.min(CH,buf.byteLength-k);dc.send(new Uint8Array(buf,k,n));t.sent+=n}
+        draw()}
       dc.send(JSON.stringify({t:'end',i}));t.done=i+1}
     dc.send(JSON.stringify({t:'done'}));t.txt='خلّص الإرسال، مستني تأكيد الاستلام...';draw()
   }catch(e){if(!t.cancelled)fail(t,'فشل الإرسال: '+(e.message||''))}}
+// نوع المسار (نفس الشبكة المحلية ولا عن طريق الإنترنت) عشان نعرف سبب البطء
+async function pathInfo(t){try{await new Promise(r=>setTimeout(r,800));const st=await t.pc.getStats();let pair;
+  st.forEach(r=>{if(r.type==='transport'&&r.selectedCandidatePairId)pair=st.get(r.selectedCandidatePairId)});
+  if(!pair)st.forEach(r=>{if(r.type==='candidate-pair'&&r.nominated&&r.state==='succeeded')pair=r});
+  if(!pair)return;const l=st.get(pair.localCandidateId),m=st.get(pair.remoteCandidateId);
+  const ty=x=>x&&x.candidateType;t.path=(ty(l)==='host'&&ty(m)==='host')?'شبكة محلية':(ty(l)==='relay'||ty(m)==='relay')?'عن طريق ريلاي':'عن طريق الإنترنت (NAT)';draw()}catch{}}
 async function relaySend(t){
   t.status='relay';t.method='☁ عن طريق السيرفر';t.txt='بيترفع على السيرفر...';draw();const CH=1048576;
   try{
@@ -211,7 +224,7 @@ async function onOffer(t,data){
 async function onAnswer(t,data){try{await t.pc.setRemoteDescription(data.sdp);for(const c of(t.iceq||[]).splice(0))t.pc.addIceCandidate(c).catch(()=>{})}catch{}}
 function onIce(t,data){const pc=t.pc;if(pc&&pc.remoteDescription)pc.addIceCandidate(data).catch(()=>{});else(t.dir==='in'?t.ice:(t.iceq||(t.iceq=[]))).push(data)}
 function recv(t,dc){
-  dc.binaryType='arraybuffer';t.status='receiving';t.p2p=true;t.method='⚡ مباشر';t.txt='بيستقبل...';draw();let cur=null;
+  dc.binaryType='arraybuffer';t.status='receiving';t.p2p=true;t.method='⚡ مباشر';t.txt='بيستقبل...';t.t0=Date.now();draw();pathInfo(t);let cur=null;
   dc.onmessage=e=>{
     if(typeof e.data==='string'){const m=JSON.parse(e.data);
       if(m.t==='file')cur={i:m.i,name:m.name,parts:[]};
@@ -242,6 +255,7 @@ function paint(){const box=$('#txl');box.innerHTML='';$('#txc').hidden=tx.size==
     const live=!['done','error'].includes(t.status);
     const x=el('button','btn sm '+(live?'r':'g'),live?'إلغاء':'إخفاء');x.onclick=()=>{if(live)cancel(t);else{tx.delete(t.tid);draw()}};h.append(x);r.append(h);
     r.append(el('div','st '+(t.status==='done'?'ok':t.status==='error'?'bad':''),t.txt));
+    if(live&&t.t0&&['sending','receiving'].includes(t.status)){const sec=(Date.now()-t.t0)/1000;if(sec>1&&t.sent){const sp=t.sent/sec,left=(t.total-t.sent)/sp;r.append(el('div','st','⏱ '+fmt(sp)+'/ث'+(t.path?' · '+t.path:'')+' · باقي حوالي '+(left<90?Math.ceil(left)+' ثانية':Math.ceil(left/60)+' دقيقة')))}else if(t.path)r.append(el('div','st',t.path))}
     if(live&&t.total>0&&['sending','receiving','relay'].includes(t.status)){const b=el('div','bar'),i=el('i');i.style.width=Math.min(100,t.sent/t.total*100)+'%';b.append(i);r.append(b)}
     const links=t.links.filter(Boolean);if(links.length){const fl=el('div','fl');links.forEach(a=>fl.append(a));r.append(fl)}
     box.append(r)}}
