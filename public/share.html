@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>نقل الملفات — NEXVIEW</title>
+<link rel="icon" href="/logo.png">
+<style>
+:root{--bg:#070912;--bar:#0c1020;--act:#1a2145;--tab:#121833;--tx:#eef1fb;--mut:#8f97b8;--ac:#5b8cff;--bd:#222a4a;--glass:#ffffff08;--glow:#5b6cff88;--ok:#2ecc71;--bad:#ff6b6b;--grad:linear-gradient(135deg,#38bdf8,#5b6cff 50%,#8b5cf6)}
+:root[data-t=light]{--bg:#f3f5fc;--bar:#e8ecf8;--act:#fff;--tab:#dbe1f3;--tx:#141830;--mut:#5f6684;--bd:#d3d9ee;--glass:#ffffffb0;--glow:#5b6cff55}
+*{box-sizing:border-box}html,body{margin:0;min-height:100%}
+body{background:radial-gradient(620px 320px at 50% -60px,#5b6cff2e,transparent 70%),radial-gradient(420px 300px at 95% 35%,#8b5cf61c,transparent 70%),var(--bg);color:var(--tx);font:15px system-ui,"Segoe UI",Tahoma,sans-serif;padding:18px 14px 60px}
+.w{max-width:760px;margin:0 auto}
+button,input,select{font:inherit;color:var(--tx)}button{cursor:pointer;border:0;border-radius:12px;transition:filter .15s,transform .1s,background .15s}button:active{transform:scale(.96)}
+.hd{display:flex;align-items:center;gap:14px;margin-bottom:16px}.hd img{width:52px;height:52px;filter:drop-shadow(0 6px 18px #5b6cff77)}
+h1{margin:0;font-size:24px;font-weight:800;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent;line-height:1.2}
+.hd small{display:block;color:var(--mut);font-size:13px;margin-top:3px}
+.pill{margin-inline-start:auto;padding:5px 12px;border-radius:99px;font-size:12.5px;background:var(--glass);border:1px solid var(--bd);white-space:nowrap}.pill.on{color:var(--ok)}.pill.off{color:var(--bad)}
+.card{background:var(--glass);border:1px solid var(--bd);border-radius:20px;padding:16px;margin-bottom:14px;backdrop-filter:blur(8px)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+label{display:grid;gap:5px;font-size:12.5px;color:var(--mut)}
+input,select{padding:10px 12px;border-radius:12px;border:1px solid var(--bd);background:var(--bar);outline:0;min-width:0}input:focus,select:focus{border-color:#5b6cff;box-shadow:0 0 0 3px #5b6cff33}
+.btn{padding:10px 16px;background:var(--grad);color:#fff;font-weight:600}.btn:hover{filter:brightness(1.1)}.btn.g{background:var(--act);color:var(--tx);font-weight:500}.btn.r{background:#3a1a2a;color:#ffb3b3;font-weight:500}.btn.sm{padding:6px 12px;font-size:13px;border-radius:10px}
+h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600}
+.hint{color:var(--mut);font-size:12.5px;line-height:1.7;margin-top:8px}
+.devs{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.dev{display:flex;flex-direction:column;align-items:center;gap:8px;padding:18px 10px;border-radius:18px;background:var(--glass);border:1px dashed var(--bd);cursor:pointer;transition:.18s;text-align:center;color:var(--tx)}
+.dev:hover,.dev.over{border-color:#5b6cff;border-style:solid;transform:translateY(-3px);box-shadow:0 14px 30px -14px var(--glow)}
+.dev .i{font-size:34px;line-height:1}.dev b{font-weight:600;font-size:14px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dev small{color:var(--mut);font-size:12px}
+.empty{color:var(--mut);text-align:center;padding:22px 10px;line-height:1.9;font-size:14px}
+.tx{border:1px solid var(--bd);border-radius:16px;padding:12px;margin-bottom:10px;background:var(--bar)}
+.tx .t{display:flex;gap:8px;align-items:center}.tx .t b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tag{font-size:11.5px;padding:2px 9px;border-radius:99px;background:var(--act);color:var(--mut);white-space:nowrap}
+.st{font-size:13px;color:var(--mut);margin-top:6px}.st.ok{color:var(--ok)}.st.bad{color:var(--bad)}
+.bar{height:6px;border-radius:99px;background:var(--act);margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;width:0;background:var(--grad);transition:width .15s}
+.fl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.fl a{font-size:12.5px;padding:5px 10px;border-radius:10px;background:var(--act);color:var(--tx);text-decoration:none;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#inc{position:fixed;inset:0;background:#000b;backdrop-filter:blur(4px);display:none;place-items:center;padding:16px;z-index:9}#inc.on{display:grid}
+#inc .b{background:var(--bar);border:1px solid var(--bd);border-radius:24px;padding:22px;max-width:420px;width:100%;box-shadow:0 30px 80px -20px #5b6cff66;text-align:center}
+#inc .b .i{font-size:44px}#inc h3{margin:8px 0 4px}#inc ul{list-style:none;margin:10px 0;padding:0;text-align:start;font-size:13.5px;color:var(--mut);max-height:30vh;overflow:auto}#inc li{padding:3px 0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#inc .acts{display:flex;gap:10px;margin-top:14px}#inc .acts button{flex:1;padding:12px}
+.dis{text-align:center;padding:60px 16px}.dis .i{font-size:52px}
+</style>
+</head>
+<body>
+<div class="w">
+  <div class="hd"><img src="/logo.png" alt=""><div><h1>نقل الملفات</h1><small>ابعت ملفات لأي جهاز على نفس الشبكة، بموافقة المستلم</small></div><span class="pill" id="pill">...</span></div>
+
+  <div id="dis" class="card dis" hidden><div class="i">🔒</div><h2 style="margin-top:12px;font-size:17px;color:var(--tx)">ميزة نقل الملفات متقفلة دلوقتي</h2><div class="hint">صاحب الخدمة قفلها من لوحة الأدمن.</div></div>
+
+  <div id="app" hidden>
+    <div class="card">
+      <div class="row">
+        <label>اسم جهازك<input id="name" maxlength="24" style="width:170px"></label>
+        <label>طريقة النقل<select id="mode"><option value="auto">تلقائي (مباشر، وبعدين السيرفر)</option><option value="p2p">مباشر بين الجهازين بس</option><option value="relay" id="relayOpt">عن طريق السيرفر</option></select></label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label>كود غرفة (اختياري)<input id="room" maxlength="12" dir="ltr" placeholder="مثلاً: ab12cd" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:150px"></label>
+        <button class="btn g sm" id="rj">انضم</button><button class="btn g sm" id="rr">🎲 كود جديد</button>
+      </div>
+      <div class="hint">الأجهزة اللي على نفس الواي فاي بتظهر لبعض لوحدها. لو الأجهزة مش بتظهر (شبكتين مختلفتين، أو إعدادات الشبكة)، اكتبوا <b>نفس كود الغرفة</b> في الجهازين.</div>
+    </div>
+
+    <div class="card">
+      <h2>📡 الأجهزة القريبة</h2>
+      <div class="devs" id="devs"></div>
+      <div class="empty" id="empty">مفيش أجهزة قريبة دلوقتي.<br>افتح NEXVIEW على الجهاز التاني وادخل «نقل الملفات».</div>
+      <div class="hint">اضغط على جهاز واختار الملفات، أو اسحب ملفات وسيبها عليه. الملف مش بيتبعت غير لما صاحب الجهاز يوافق.</div>
+    </div>
+
+    <div class="card" id="txc" hidden><h2>🔄 التحويلات</h2><div id="txl"></div></div>
+  </div>
+</div>
+
+<div id="inc"><div class="b"><div class="i">📥</div><h3 id="ih"></h3><div class="hint" id="is"></div><ul id="il"></ul><div class="hint" id="im"></div><div class="acts"><button class="btn r" id="no">رفض</button><button class="btn" id="yes">قبول</button></div></div></div>
+
+<script>
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+try{if(parent!==window&&parent.document.documentElement.dataset.t==='light')document.documentElement.dataset.t='light'}catch{}
+const hex=n=>[...crypto.getRandomValues(new Uint8Array(n))].map(b=>b.toString(16).padStart(2,'0')).join('');
+const fmt=b=>b<1024?b+' B':b<1048576?(b/1024).toFixed(0)+' KB':b<1073741824?(b/1048576).toFixed(1)+' MB':(b/1073741824).toFixed(2)+' GB';
+const kind=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)?'mobile':'desktop';
+let sid;try{sid=sessionStorage.getItem('px_share_id')}catch{}if(!sid||!/^[a-f0-9]{16}$/.test(sid)){sid=hex(8);try{sessionStorage.setItem('px_share_id',sid)}catch{}}
+const me={id:sid,token:null,kind,name:LS.get('px_dev_name','')||((kind==='mobile'?'موبايل ':'كمبيوتر ')+(1000+Math.floor(Math.random()*9000))),room:LS.get('px_room','')};
+let cfg={enabled:false,relayMB:0,ice:[]},peers=[],es=null;const tx=new Map(),inbox=[];
+
+const setPill=(s,t)=>{const p=$('#pill');p.className='pill '+s;p.textContent=t};
+async function post(path,body,raw){return fetch(path,{method:'POST',headers:{'x-share-token':me.token||'',...(raw?{}:{'content-type':'application/json'})},body:raw||JSON.stringify(body)})}
+async function sig(to,type,tid,data){const r=await post('/_share/send',{to,type,tid,data:data||{}});if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||('خطأ '+r.status))}}
+
+// ---------- الاتصال ----------
+async function init(){
+  try{cfg=await(await fetch('/_share/status')).json()}catch{}
+  if(!cfg.enabled){$('#dis').hidden=false;setPill('off','متقفلة');return}
+  $('#app').hidden=false;$('#name').value=me.name;$('#room').value=me.room;
+  if(!(cfg.relayMB>0)){$('#relayOpt').disabled=true;$('#relayOpt').textContent='عن طريق السيرفر (مقفول)'}else $('#relayOpt').textContent='عن طريق السيرفر (لحد '+cfg.relayMB+' MB للملف)';
+  connect()}
+function connect(){
+  setPill('off','بيتصل...');
+  es=new EventSource('/_share/events?'+new URLSearchParams({id:me.id,name:me.name,kind:me.kind,room:me.room}));
+  es.addEventListener('hello',e=>{me.token=JSON.parse(e.data).token;setPill('on','متصل')});
+  es.addEventListener('peers',e=>{peers=JSON.parse(e.data);renderPeers()});
+  es.addEventListener('msg',e=>onMsg(JSON.parse(e.data)));
+  es.addEventListener('relay-ready',e=>onRelayReady(JSON.parse(e.data)));
+  es.onerror=()=>{setPill('off','بيعيد الاتصال...');if(es.readyState===2){me.id=hex(8);try{sessionStorage.setItem('px_share_id',me.id)}catch{}setTimeout(connect,2500)}}}
+$('#name').onchange=()=>{const v=$('#name').value.trim().slice(0,24);if(!v)return;me.name=v;LS.set('px_dev_name',v);post('/_share/me',{name:v}).catch(()=>{})};
+const joinRoom=v=>{v=v.toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,12);me.room=v;$('#room').value=v;LS.set('px_room',v);post('/_share/me',{room:v}).catch(()=>{})};
+$('#rj').onclick=()=>joinRoom($('#room').value);$('#room').onkeydown=e=>{if(e.key==='Enter')joinRoom($('#room').value)};
+$('#rr').onclick=()=>joinRoom(hex(3));
+
+// ---------- الأجهزة ----------
+function renderPeers(){const box=$('#devs');box.innerHTML='';$('#empty').hidden=peers.length>0;
+  for(const p of peers){const d=el('button','dev');d.append(el('span','i',p.kind==='mobile'?'📱':'💻'),el('b','',p.name),el('small','','اضغط لإرسال ملفات'));
+    d.onclick=()=>{const i=document.createElement('input');i.type='file';i.multiple=true;i.onchange=()=>{if(i.files.length)startSend(p,[...i.files])};i.click()};
+    d.ondragover=e=>{e.preventDefault();d.classList.add('over')};d.ondragleave=()=>d.classList.remove('over');
+    d.ondrop=e=>{e.preventDefault();d.classList.remove('over');const f=[...(e.dataTransfer.files||[])];if(f.length)startSend(p,f)};
+    box.append(d)}}
+
+// ---------- الإرسال ----------
+async function startSend(peer,files){
+  const tid=hex(8),mode=$('#mode').value,cap=(cfg.relayMB||0)*1048576;
+  if(mode==='relay'&&!(cap>0&&files.every(f=>f.size<=cap))){alert(cap>0?'الملف أكبر من الحد المسموح عن طريق السيرفر ('+cfg.relayMB+' MB)':'التحويل عن طريق السيرفر مقفول');return}
+  const t={tid,dir:'out',peer,files,names:files.map(f=>f.name),sizes:files.map(f=>f.size),mode,status:'waiting',txt:'مستني موافقة '+peer.name+'...',sent:0,total:files.reduce((a,f)=>a+f.size,0),done:0,links:[]};
+  tx.set(tid,t);draw();
+  try{await sig(peer.id,'request',tid,{files:files.map(f=>({name:f.name,size:f.size})),mode})}catch(e){return fail(t,e.message,true)}
+  t.timer=setTimeout(()=>{if(t.status==='waiting')fail(t,'مفيش رد على الطلب')},75000)}
+function relayAllowed(t){const cap=(cfg.relayMB||0)*1048576;return cap>0&&t.sizes.every(s=>s<=cap)}
+function beginTransfer(t){clearTimeout(t.timer);
+  if(t.mode==='relay')return relaySend(t);
+  t.status='connecting';t.txt='بيتصل مباشرة بالجهاز...';draw();p2pSend(t,t.mode==='auto'?9000:30000)}
+const ICE=()=>({iceServers:cfg.ice||[]});
+async function p2pSend(t,ms){
+  try{
+    const pc=new RTCPeerConnection(ICE());t.pc=pc;const dc=pc.createDataChannel('f',{ordered:true});dc.binaryType='arraybuffer';t.dc=dc;
+    pc.onicecandidate=e=>{if(e.candidate)sig(t.peer.id,'ice',t.tid,e.candidate.toJSON()).catch(()=>{})};
+    pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)&&!t.finished&&!t.cancelled)p2pFailed(t)};
+    dc.onopen=()=>{clearTimeout(t.cto);t.p2p=true;sendFiles(t)};
+    dc.onmessage=e=>{if(typeof e.data==='string'&&JSON.parse(e.data).t==='got')finish(t)};
+    dc.onclose=()=>{if(!t.finished&&!t.cancelled&&t.p2p)fail(t,'الاتصال اتقطع')};
+    t.cto=setTimeout(()=>{if(!t.p2p)p2pFailed(t)},ms);
+    const o=await pc.createOffer();await pc.setLocalDescription(o);
+    await sig(t.peer.id,'offer',t.tid,{sdp:pc.localDescription})
+  }catch(e){p2pFailed(t)}}
+async function p2pFailed(t){
+  if(t.finished||t.cancelled||t.failing)return;t.failing=true;clearTimeout(t.cto);
+  try{t.pc&&t.pc.close()}catch{}
+  if(!t.p2p&&t.mode==='auto'&&relayAllowed(t)){t.txt='المباشر مانفعش، بيحوّل عن طريق السيرفر...';draw();
+    try{await sig(t.peer.id,'relay-fallback',t.tid);return relaySend(t)}catch(e){return fail(t,e.message)}}
+  fail(t,t.p2p?'الاتصال اتقطع':('مقدرتش أوصل مباشرة'+(t.mode==='p2p'?' (جرّب «تلقائي» أو «عن طريق السيرفر»)':' والملف أكبر من حد السيرفر أو السيرفر مقفول')))}
+async function sendFiles(t){
+  const dc=t.dc,CH=65536;t.status='sending';t.method='⚡ مباشر';t.txt='بيتبعت...';draw();dc.bufferedAmountLowThreshold=1048576;
+  try{
+    for(let i=0;i<t.files.length;i++){const f=t.files[i];dc.send(JSON.stringify({t:'file',i,name:f.name,size:f.size}));
+      for(let o=0;o<f.size;o+=CH){
+        if(t.cancelled||dc.readyState!=='open')return;
+        const buf=await f.slice(o,o+CH).arrayBuffer();
+        if(dc.bufferedAmount>4194304)await new Promise(r=>{dc.onbufferedamountlow=()=>{dc.onbufferedamountlow=null;r()}});
+        dc.send(buf);t.sent+=buf.byteLength;draw()}
+      dc.send(JSON.stringify({t:'end',i}));t.done=i+1}
+    dc.send(JSON.stringify({t:'done'}));t.txt='خلّص الإرسال، مستني تأكيد الاستلام...';draw()
+  }catch(e){if(!t.cancelled)fail(t,'فشل الإرسال: '+(e.message||''))}}
+async function relaySend(t){
+  t.status='relay';t.method='☁ عن طريق السيرفر';t.txt='بيترفع على السيرفر...';draw();const CH=1048576;
+  try{
+    for(let i=0;i<t.files.length;i++){const f=t.files[i];let seq=0,o=0;
+      do{if(t.cancelled)return;const end=Math.min(o+CH,f.size),last=end>=f.size;
+        const r=await post('/_share/up/'+t.tid+'/'+i+'?seq='+seq+'&last='+(last?1:0),null,f.slice(o,end));
+        if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error||('خطأ '+r.status))}
+        t.sent+=end-o;o=end;seq++;draw();if(last)break}while(o<f.size);
+      t.done=i+1}
+    t.txt='اترفع. مستني '+t.peer.name+' يحمّله...';draw()
+  }catch(e){if(!t.cancelled)fail(t,e.message)}}
+
+// ---------- الاستقبال ----------
+function onMsg(m){const{from,type,tid,data}=m;
+  if(type==='request'){inbox.push({from,tid,data});return showInc()}
+  const t=tx.get(tid);if(!t)return;
+  if(type==='accept'&&t.dir==='out'){t.status='accepted';beginTransfer(t)}
+  else if(type==='reject'){fail(t,'اترفض الطلب',true)}
+  else if(type==='cancel'){t.cancelled=true;cleanup(t);t.status='error';t.txt='اتلغى من الطرف التاني';draw()}
+  else if(type==='offer')onOffer(t,data);
+  else if(type==='answer')onAnswer(t,data);
+  else if(type==='ice')onIce(t,data);
+  else if(type==='relay-fallback'){t.status='relay';t.method='☁ عن طريق السيرفر';t.txt='الإرسال المباشر مانفعش، مستني الملف من السيرفر...';try{t.pc&&t.pc.close()}catch{}draw()}
+  else if(type==='downloaded'&&t.dir==='out'){t.dl=(t.dl||0)+1;if(t.dl>=t.files.length)finish(t);else{t.txt='اتحمّل '+t.dl+' من '+t.files.length;draw()}}
+  else if(type==='done'){if(t.dir==='in'&&!t.finished&&t.p2p)finish(t)}}
+function showInc(){if($('#inc').classList.contains('on')||!inbox.length)return;
+  const r=inbox[0],d=r.data,tot=d.files.reduce((a,f)=>a+f.size,0);
+  $('#ih').textContent=r.from.name+' عايز يبعتلك '+(d.files.length>1?d.files.length+' ملفات':'ملف');
+  $('#is').textContent='الحجم الكلي: '+fmt(tot);
+  const ul=$('#il');ul.innerHTML='';d.files.slice(0,8).forEach(f=>ul.append(el('li','','📄 '+f.name+' ('+fmt(f.size)+')')));if(d.files.length>8)ul.append(el('li','','... و'+(d.files.length-8)+' ملف تاني'));
+  $('#im').textContent=d.mode==='relay'?'هيتبعت عن طريق السيرفر':d.mode==='p2p'?'هيتبعت مباشرة بين الجهازين':'مباشرة بين الجهازين، أو عن طريق السيرفر لو المباشر مانفعش';
+  $('#inc').classList.add('on');r.timer=setTimeout(()=>answer(false),60000)}
+async function answer(ok){const r=inbox.shift();if(!r)return;clearTimeout(r.timer);$('#inc').classList.remove('on');
+  try{
+    if(ok){const t={tid:r.tid,dir:'in',peer:r.from,names:r.data.files.map(f=>f.name),sizes:r.data.files.map(f=>f.size),status:'accepted',txt:'مستني الملف...',sent:0,total:r.data.files.reduce((a,f)=>a+f.size,0),done:0,links:[],ice:[]};
+      tx.set(r.tid,t);draw();await sig(r.from.id,'accept',r.tid)}
+    else await sig(r.from.id,'reject',r.tid)
+  }catch(e){const t=tx.get(r.tid);if(t)fail(t,e.message)}
+  showInc()}
+$('#yes').onclick=()=>answer(true);$('#no').onclick=()=>answer(false);
+async function onOffer(t,data){
+  try{
+    const pc=new RTCPeerConnection(ICE());t.pc=pc;
+    pc.onicecandidate=e=>{if(e.candidate)sig(t.peer.id,'ice',t.tid,e.candidate.toJSON()).catch(()=>{})};
+    pc.ondatachannel=e=>recv(t,e.channel);
+    pc.onconnectionstatechange=()=>{if(pc.connectionState==='failed'&&!t.finished&&!t.cancelled&&!t.relayMode)fail(t,'الاتصال المباشر فشل')};
+    await pc.setRemoteDescription(data.sdp);for(const c of t.ice.splice(0))pc.addIceCandidate(c).catch(()=>{});
+    const a=await pc.createAnswer();await pc.setLocalDescription(a);await sig(t.peer.id,'answer',t.tid,{sdp:pc.localDescription})
+  }catch(e){}}
+async function onAnswer(t,data){try{await t.pc.setRemoteDescription(data.sdp);for(const c of(t.iceq||[]).splice(0))t.pc.addIceCandidate(c).catch(()=>{})}catch{}}
+function onIce(t,data){const pc=t.pc;if(pc&&pc.remoteDescription)pc.addIceCandidate(data).catch(()=>{});else(t.dir==='in'?t.ice:(t.iceq||(t.iceq=[]))).push(data)}
+function recv(t,dc){
+  dc.binaryType='arraybuffer';t.status='receiving';t.p2p=true;t.method='⚡ مباشر';t.txt='بيستقبل...';draw();let cur=null;
+  dc.onmessage=e=>{
+    if(typeof e.data==='string'){const m=JSON.parse(e.data);
+      if(m.t==='file')cur={i:m.i,name:m.name,parts:[]};
+      else if(m.t==='end'&&cur){const b=new Blob(cur.parts);save(t,cur.name,b);cur=null;t.done++;draw()}
+      else if(m.t==='done'){try{dc.send(JSON.stringify({t:'got'}))}catch{}sig(t.peer.id,'done',t.tid).catch(()=>{});finish(t)}}
+    else if(cur){cur.parts.push(e.data);t.sent+=e.data.byteLength;draw()}};
+  dc.onclose=()=>{if(!t.finished&&!t.cancelled)fail(t,'الاتصال اتقطع')}}
+function save(t,name,blob){const u=URL.createObjectURL(blob),a=el('a','','💾 '+name);a.href=u;a.download=name;t.links.push(a);
+  const h=document.createElement('a');h.href=u;h.download=name;document.body.append(h);h.click();h.remove()}
+function onRelayReady({tid,i}){const t=tx.get(tid);if(!t||t.dir!=='in')return;t.relayMode=true;t.status='relay';t.method='☁ عن طريق السيرفر';try{t.pc&&t.pc.close()}catch{}
+  const a=el('a','','⬇ '+t.names[i]);a.href='/_share/down/'+tid+'/'+i+'?token='+encodeURIComponent(me.token);a.download=t.names[i];t.links[i]=a;
+  const n=t.links.filter(Boolean).length;t.txt=n+' من '+t.names.length+' جاهز للتحميل (اضغط على الملف لو ما بدأش لوحده)';draw();
+  const h=document.createElement('a');h.href=a.href;h.download=a.download;document.body.append(h);h.click();h.remove();
+  if(n===t.names.length){t.finished=true}}
+
+// ---------- حالات ----------
+function cleanup(t){clearTimeout(t.timer);clearTimeout(t.cto);try{t.dc&&t.dc.close()}catch{}try{t.pc&&t.pc.close()}catch{}}
+function fail(t,msg,quiet){if(t.finished)return;t.cancelled=true;t.status='error';t.txt=msg;cleanup(t);draw();if(!quiet)sig(t.peer.id,'cancel',t.tid).catch(()=>{})}
+function finish(t){if(t.finished&&t.status==='done')return;t.finished=true;t.status='done';t.sent=t.total;t.txt=t.dir==='out'?'اتبعت بنجاح ✓':'اتستلم بنجاح ✓';cleanup(t);draw()}
+function cancel(t){t.cancelled=true;cleanup(t);t.status='error';t.txt='اتلغى';draw();sig(t.peer.id,'cancel',t.tid).catch(()=>{})}
+
+// ---------- عرض التحويلات ----------
+let raf=0;function draw(){if(raf)return;raf=requestAnimationFrame(()=>{raf=0;paint()})}
+function paint(){const box=$('#txl');box.innerHTML='';$('#txc').hidden=tx.size===0;
+  for(const t of [...tx.values()].reverse()){
+    const r=el('div','tx'),h=el('div','t');h.append(el('span','',t.dir==='out'?'⬆':'⬇'),el('b','',(t.dir==='out'?'إلى ':'من ')+t.peer.name+' — '+(t.names.length>1?t.names[0]+' (+'+(t.names.length-1)+')':t.names[0])));
+    if(t.method)h.append(el('span','tag',t.method));h.append(el('span','tag',fmt(t.total)));
+    const live=!['done','error'].includes(t.status);
+    const x=el('button','btn sm '+(live?'r':'g'),live?'إلغاء':'إخفاء');x.onclick=()=>{if(live)cancel(t);else{tx.delete(t.tid);draw()}};h.append(x);r.append(h);
+    r.append(el('div','st '+(t.status==='done'?'ok':t.status==='error'?'bad':''),t.txt));
+    if(live&&t.total>0&&['sending','receiving','relay'].includes(t.status)){const b=el('div','bar'),i=el('i');i.style.width=Math.min(100,t.sent/t.total*100)+'%';b.append(i);r.append(b)}
+    const links=t.links.filter(Boolean);if(links.length){const fl=el('div','fl');links.forEach(a=>fl.append(a));r.append(fl)}
+    box.append(r)}}
+init();
+</script>
+</body>
+</html>

@@ -44,6 +44,9 @@ td .tops{display:block;color:var(--mut);font-size:12px;margin-top:2px;direction:
 <div class="card"><h3 class="t">🚧 حدود الزوار (من غير مفتاح)</h3><div class="sub">بتنطبق على الزوار بس لما الموقع يبقى «مفتوح للجميع». أصحاب المفاتيح والأدمن من غير حدود. اكتب <b>0</b> لإلغاء الحد. الحدود بتتحسب لكل IP، وبتتصفّر لو السيرفر عمل restart.</div>
 <form id="glf"><label>الاستهلاك اليومي لكل IP (ميجابايت)<input id="glmb" type="number" min="0" step="50" style="width:200px"></label><label>أقصى طلبات في الدقيقة لكل IP<input id="glrt" type="number" min="0" step="10" style="width:200px"></label><button>حفظ الحدود</button></form>
 <div class="sub" id="gls"></div></div>
+<div class="card"><div class="row"><div><b>📤 نقل الملفات بين الأجهزة</b><div class="sub" id="shd"></div></div><label class="sw"><input type="checkbox" id="shon"><span></span></label></div>
+<form id="shf" style="margin-top:12px"><label>أقصى حجم للملف عن طريق السيرفر (ميجابايت)<input id="shmb" type="number" min="0" step="10" style="width:200px"></label><button>حفظ</button></form>
+<div class="sub">اكتب <b>0</b> لقفل التحويل عن طريق السيرفر (يفضل المباشر بين الأجهزة بس). التحويل المباشر مبيستهلكش من السيرفر. الملفات اللي بتعدي على السيرفر بتتمسح بعد التحميل أو بعد 30 دقيقة، وبتتحسب على استهلاك الزوار.</div></div>
 <div class="card"><form id="f">
 <label>اسم المفتاح (لمين؟)<input id="label" placeholder="مثلاً: أحمد" maxlength="60" required></label>
 <label>المفتاح (فاضي = عشوائي)<input id="ck" placeholder="اكتب مفتاح مخصوص" dir="ltr" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" style="width:210px"></label>
@@ -89,7 +92,7 @@ const dt=t=>t?new Date(t).toLocaleDateString('ar-EG'):'بلا نهاية';
 const ST={active:'شغال',disabled:'معطّل',expired:'منتهي'};
 const el=(tag,txt,cls)=>{const e=document.createElement(tag);if(txt!=null)e.textContent=txt;if(cls)e.className=cls;return e};
 async function load(){
-  const {online,keys,persistent,settings,bans,guests,blocked,staticBlocked,stats}=await api('keys');renderOnline(online);renderExtra(settings,bans,guests);renderMore(blocked,staticBlocked,stats,settings);const tb=$('#tb');tb.innerHTML='';
+  const {online,keys,persistent,settings,bans,guests,blocked,staticBlocked,stats,share}=await api('keys');renderOnline(online);renderShare(settings,share);renderExtra(settings,bans,guests);renderMore(blocked,staticBlocked,stats,settings);const tb=$('#tb');tb.innerHTML='';
   $('#em').style.display=keys.length?'none':'block';
   const act=keys.filter(k=>k.status==='active').length, req=keys.reduce((a,k)=>a+k.requests,0), dev=keys.reduce((a,k)=>a+k.devices,0);
   $('#st').innerHTML='';for(const [n,v] of [['المفاتيح',keys.length],['شغالة',act],['الأجهزة',dev],['الطلبات',req.toLocaleString('en')]]){const d=el('div');d.append(el('b',v),el('span',n));$('#st').append(d)}
@@ -132,6 +135,10 @@ function renderMore(blocked,sb,stats,st){
   $('#ans').textContent=st.announce?'الإعلان الحالي: «'+st.announce+'»':'مفيش إعلان منشور دلوقتي.';
 }
 async function banIp(ip,reason){if(!confirm('تحظر '+ip+' ؟'))return;try{await api('ban',{ip,reason});toast('اتحظر ✓');load()}catch(e){toast('خطأ: '+e.message)}}
+function renderShare(st,sh){sh=sh||{};$('#shon').checked=st.shareOn!==false;if(document.activeElement.id!=='shmb')$('#shmb').value=st.shareRelayMB==null?50:st.shareRelayMB;
+  $('#shd').textContent=(st.shareOn!==false?'شغّالة':'مقفولة')+' · أجهزة متصلة: '+(sh.peers||0)+' · تحويلات شغالة: '+(sh.transfers||0)}
+$('#shon').onchange=async e=>{try{await api('settings',{shareOn:e.target.checked});toast(e.target.checked?'نقل الملفات اشتغل 📤':'نقل الملفات اتقفل');load()}catch(x){toast('خطأ: '+x.message);e.target.checked=!e.target.checked}};
+$('#shf').onsubmit=async e=>{e.preventDefault();try{await api('settings',{shareRelayMB:+$('#shmb').value||0});toast('اتحفظ ✓');load()}catch(x){toast('خطأ: '+x.message)}};
 function renderExtra(st,bans,guests){
   const o=$('#open');o.checked=!!st.open;$('#logon').checked=st.logSites!==false;if(document.activeElement.id!=='glmb')$('#glmb').value=st.guestMB||0;if(document.activeElement.id!=='glrt')$('#glrt').value=st.guestRate||0;$('#gls').textContent=(st.guestMB>0?'الحد اليومي: '+st.guestMB+' MB':'مفيش حد استهلاك')+' · '+(st.guestRate>0?'الطلبات: '+st.guestRate+'/دقيقة':'مفيش حد طلبات');$('#logd').value=String(st.logDays||14);
   $('#mdesc').innerHTML=st.open?'<b class="warn">مفتوح دلوقتي:</b> أي حد يدخل الرابط يستخدم الموقع من غير مفتاح. المفاتيح لسه شغالة.':'مقفول: محتاج مفتاح للدخول.';

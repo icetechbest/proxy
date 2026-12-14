@@ -45,6 +45,7 @@ const SW_ON = !SUB;
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/logo.png': ['logo.png', 'image/png'],
+  '/_share': ['share.html', 'text/html; charset=utf-8', { 'x-content-type-options': 'nosniff' }],
   '/px-client.js': ['px-client.js', 'application/javascript; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8', { 'service-worker-allowed': '/' }],
 };
@@ -560,7 +561,7 @@ function handleAdmin(req, res, url, cookies, ip) {
     for (const k of store.data.keys) if (k.lastUsed > cut) { const ss = store.sitesOf(k.sites); online.push({ kind: 'key', name: k.label, ip: k.lastIp || '', last: k.lastUsed, site: ss[0] ? ss[0].host : '', devices: Object.values(k.sessions).filter(t => t > cut).length }); }
     for (const [gip, g] of guests) if (g.last > cut) { const ss = store.sitesOf(g.sites); online.push({ kind: 'guest', name: 'زائر', ip: gip, last: g.last, site: ss[0] ? ss[0].host : '', devices: 1 }); }
     online.sort((a, b) => b.last - a.last);
-    return sendJson(res, 200, { online, keys: store.list(), persistent: store.persistent, settings: store.settings, bans: store.data.bans, guests: gl, blocked: store.data.blocked, staticBlocked: BLOCK.length, stats: { since: store.data.stats.since, total: store.data.stats.total, top: store.topHosts(12) } });
+    return sendJson(res, 200, { online, keys: store.list(), persistent: store.persistent, settings: store.settings, share: { ...share.stats(), on: !!store.settings.shareOn, relayMB: store.settings.shareRelayMB }, bans: store.data.bans, guests: gl, blocked: store.data.blocked, staticBlocked: BLOCK.length, stats: { since: store.data.stats.since, total: store.data.stats.total, top: store.topHosts(12) } });
   }
   if ((url === '/_admin/api/block' || url === '/_admin/api/unblock') && req.method === 'POST')
     return readBody(req, 500, body => { try {
@@ -585,7 +586,7 @@ function handleAdmin(req, res, url, cookies, ip) {
       const e = store.restore(JSON.parse(body || '{}')); e ? sendJson(res, 400, { error: e }) : sendJson(res, 200, { ok: true });
     } catch { sendJson(res, 400, { error: 'الملف مش JSON صالح (أو أكبر من الحد)' }); } });
   if (url === '/_admin/api/settings' && req.method === 'POST')
-    return readBody(req, 500, body => { try { const d = JSON.parse(body || '{}'); if (typeof d.open === 'boolean') store.setOpen(d.open); if (typeof d.announce === 'string') store.setAnnounce(d.announce); if (typeof d.logSites === 'boolean' || d.logDays) store.setLog(d.logSites, +d.logDays); if ('guestMB' in d || 'guestRate' in d) store.setLimits(d.guestMB, d.guestRate); sendJson(res, 200, { ok: true }); } catch { sendJson(res, 400, { error: 'bad request' }); } });
+    return readBody(req, 500, body => { try { const d = JSON.parse(body || '{}'); if (typeof d.open === 'boolean') store.setOpen(d.open); if (typeof d.announce === 'string') store.setAnnounce(d.announce); if (typeof d.logSites === 'boolean' || d.logDays) store.setLog(d.logSites, +d.logDays); if ('guestMB' in d || 'guestRate' in d) store.setLimits(d.guestMB, d.guestRate); if (typeof d.shareOn === 'boolean' || 'shareRelayMB' in d) store.setShare(d.shareOn, d.shareRelayMB); sendJson(res, 200, { ok: true }); } catch { sendJson(res, 400, { error: 'bad request' }); } });
   if ((url === '/_admin/api/ban' || url === '/_admin/api/unban') && req.method === 'POST')
     return readBody(req, 1000, body => { try {
       const d = JSON.parse(body || '{}'), bip = store.normIp(d.ip);
@@ -647,6 +648,12 @@ function handleSearch(req, res, q) {
   rq.end();
 }
 
+// ---------- نقل الملفات ----------
+const share = require('./lib/share')({
+  store, sendJson, readBody,
+  over: (auth, ip) => !!(auth.open && ADMIN_KEY && guestOver(ip)),
+  onBytes: (auth, ip, n) => { store.addUsage(auth.rec || null, 'نقل ملفات (سيرفر)', n); if (auth.open) { const g = guests.get(ip); if (g) { g.b = (g.b || 0) + n; guestDay(g); g.day = (g.day || 0) + n; } } },
+});
 // ---------- Server ----------
 const server = http.createServer((req, res) => {
   const ip = clientIp(req);
@@ -681,6 +688,7 @@ const server = http.createServer((req, res) => {
     const sec = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
     if (STATIC[url]) { res.writeHead(200, { ...sec, 'content-type': STATIC[url][1], 'cache-control': 'no-cache', ...(STATIC[url][2] || {}) }); return res.end(STATIC[url][0]); }
     const q = new URL(req.url, 'http://x').searchParams;
+    if (url.startsWith('/_share/')) return share.handle(req, res, url, auth, ip);
     if (url === '/_info') return sendJson(res, 200, { announce: store.settings.announce || '', left: auth.rec && auth.rec.expires ? auth.rec.expires - Date.now() : null });
     if (url === '/_suggest') { if (limited(ip)) { res.writeHead(429); return res.end(); } return handleSuggest(res, q); }
     if (url === '/_search') { if (auth.rec) store.touch(auth, ip); return handleSearch(req, res, q); }

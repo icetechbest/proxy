@@ -101,7 +101,7 @@ h1{margin:0;font-size:36px;font-weight:800;letter-spacing:.09em;background:var(-
 <script>
 const $=(s,r=document)=>r.querySelector(s), root=document.documentElement;
 const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const GO=u=>u.startsWith(location.origin+'/_search')?u:'/_go?u='+encodeURIComponent(u), MAX=20;
+const GO=u=>u==='nexview://share'?'/_share':u.startsWith(location.origin+'/_search')?u:'/_go?u='+encodeURIComponent(u), MAX=20;
 const CFG=window.__CFG||{};
 // الصفحات اللي جوه الفريم بتقرا top.location: نديها كائن فاضي بدل ما تضرب
 try{Object.defineProperty(window,'__pxlocation',{get:()=>({get href(){return''},set href(v){},assign(){},replace(){},reload(){},origin:'',host:'',hostname:'',protocol:'https:',pathname:'/',search:'',hash:''}),configurable:true})}catch{}
@@ -122,7 +122,7 @@ function mkFrame(t,src){
   if(!f){f=document.createElement('iframe');f.allow='fullscreen; autoplay; clipboard-write; encrypted-media';f.referrerPolicy='no-referrer';
     f.onload=()=>{t.loading=false;render();if(t.id===active)bar()};$('#views').append(f);frames.set(t.id,f)}
   t.loading=true;f.src=src;return f}
-function nav(t,url){t.url=url;t.title='';t.fav='';mkFrame(t,GO(url));select(t.id);render();save()}
+function nav(t,url){t.url=url;t.title=url==='nexview://share'?'نقل الملفات':'';t.fav='';mkFrame(t,GO(url));select(t.id);render();save()}
 function newTab(url='',opts={}){
   if(tabs.length>=MAX){toast('وصلت للحد الأقصى للتابات');return null}
   const t={id:uid(),url:'',title:'',fav:'',loading:false};
@@ -130,7 +130,7 @@ function newTab(url='',opts={}){
   if(opts.proxy){t.url=opts.url||'';mkFrame(t,opts.proxy)}else if(url){t.url=url;mkFrame(t,GO(url))}
   if(opts.bg){render();save()}else select(t.id);return t}
 function select(id){active=id;const t=cur();
-  if(t.url&&!frames.has(id))mkFrame(t,GO(t.url));
+  if(t.url&&!frames.has(id)){mkFrame(t,GO(t.url));if(t.url==='nexview://share')t.title='نقل الملفات'}
   frames.forEach((f,k)=>f.classList.toggle('on',k===id));
   $('#start').classList.toggle('on',!frames.has(id));
   if(!frames.has(id))renderList();
@@ -196,12 +196,21 @@ $('#sf').onsubmit=e=>{e.preventDefault();const u=norm($('#sq').value);if(u){$('#
 [['Wikipedia','https://ar.wikipedia.org'],['DuckDuckGo','https://html.duckduckgo.com/html/'],['Hacker News','https://news.ycombinator.com'],['MDN','https://developer.mozilla.org']]
  .forEach(([n,u])=>{const a=document.createElement('a');a.href='#';a.textContent=n;a.onclick=e=>{e.preventDefault();nav(cur(),u)};$('#chips').append(a)});
 // اختصارات المواقع: بتتحفظ على الجهاز، وتقدر تضيف/تحذف/ترتّب. الأيقونة بتتحمل من أيقونة الموقع، ولو فشلت بيظهر حرف ملوّن.
-const DEF=[{n:'يوتيوب',u:'https://www.youtube.com',c:'#e62117'},{n:'بوكي',u:'https://poki.com',c:'#2f6bff'},{n:'انستجرام',u:'https://www.instagram.com',c:'#d6249f'},{n:'تيك توك',u:'https://www.tiktok.com',c:'#111'},{n:'سناب شات',u:'https://www.snapchat.com',c:'#f5c400'}];
+const SHARE={n:'نقل ملفات',u:'nexview://share',k:'share',c:'#5b6cff'};
+const YT=[{n:'يوتيوب ١',u:'https://yewtu.be',k:'yt',c:'#e62117'},{n:'يوتيوب ٢',u:'https://inv.nadeko.net',k:'yt',c:'#e62117'},{n:'يوتيوب ٣',u:'https://invidious.nerdvpn.net',k:'yt',c:'#e62117'}];
+const DEF=[SHARE,...YT,{n:'بوكي',u:'https://poki.com',c:'#2f6bff'},{n:'انستجرام',u:'https://www.instagram.com',c:'#d6249f'},{n:'تيك توك',u:'https://www.tiktok.com',c:'#111'},{n:'سناب شات',u:'https://www.snapchat.com',c:'#f5c400'}];
 const PAL=['#2f6bff','#8b5cf6','#e62117','#0ea5a4','#d6249f','#f59e0b','#16a34a','#64748b'];
-const okTile=t=>t&&typeof t.n==='string'&&typeof t.u==='string'&&/^https?:\/\//i.test(t.u);
-let tiles=(()=>{const v=LS.get('px_tiles',null);return Array.isArray(v)?v.filter(okTile).slice(0,15):DEF.map(t=>({...t}))})(), tedit=false;
+const okTile=t=>t&&typeof t.n==='string'&&typeof t.u==='string'&&(/^https?:\/\//i.test(t.u)||t.u==='nexview://share');
+let tiles=(()=>{const v=LS.get('px_tiles',null);if(!Array.isArray(v)){LS.set('px_v3',1);return DEF.map(t=>({...t}))}
+  let a=v.filter(okTile);
+  if(!LS.get('px_v3',0)){ // أول مرة بعد التحديث: أضيف نقل الملفات ومصادر يوتيوب البديلة، واشيل يوتيوب الأصلي (بيطلب تسجيل دخول)
+    a=a.filter(t=>!/(^|\.)youtube\.com$/i.test(hostOf(t.u)));
+    if(!a.some(t=>t.u==='nexview://share'))a.unshift({...SHARE});
+    if(!a.some(t=>t.k==='yt'))a.splice(1,0,...YT.map(t=>({...t})));
+    LS.set('px_v3',1);LS.set('px_tiles',a.slice(0,15))}
+  return a.slice(0,15)})(), tedit=false;
 const tsave=()=>LS.set('px_tiles',tiles);
-const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}};
+function hostOf(u){try{return new URL(u).hostname.replace(/^www\./,'')}catch{return''}}
 function toUrl(v){v=v.trim();if(!v)return null;if(!/^https?:\/\//i.test(v))v='https://'+v;try{const a=new URL(v);return /\./.test(a.hostname)&&!/\s/.test(v)?a.href:null}catch{return null}}
 function tbtn(txt,fn,dis){const b=document.createElement('button');b.type='button';b.textContent=txt;b.disabled=!!dis;b.onclick=e=>{e.preventDefault();e.stopPropagation();fn()};return b}
 function renderTiles(){const box=$('#tiles');box.innerHTML='';box.classList.toggle('edit',tedit);
@@ -209,10 +218,14 @@ function renderTiles(){const box=$('#tiles');box.innerHTML='';box.classList.togg
     const ic=document.createElement('span');ic.className='ic';const nm=document.createElement('span');nm.className='nm';nm.textContent=t.n;
     const d=hostOf(t.u),srcs=['https://www.google.com/s2/favicons?sz=128&domain='+d,'https://icons.duckduckgo.com/ip3/'+d+'.ico'];
     ic.style.background=t.c||PAL[(t.n.length+d.length)%PAL.length];ic.textContent=(t.n[0]||d[0]||'?').toUpperCase();
-    const img=new Image();img.alt='';img.referrerPolicy='no-referrer';let k=0;
+    if(t.k==='share'){ic.textContent='';ic.style.background='linear-gradient(135deg,#38bdf8,#5b6cff 55%,#8b5cf6)';
+      ic.innerHTML='<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h11l-3-3M17 17H6l3 3"/><path d="M18 7v2M6 17v-2"/></svg>'}
+    else if(t.k==='yt'){ic.style.background='#e62117';ic.style.color='#fff';ic.textContent='▶'}
+    else{const img=new Image();img.alt='';img.referrerPolicy='no-referrer';let k=0;
     img.onload=()=>{ic.textContent='';ic.style.background='#fff';ic.append(img)};
     img.onerror=()=>{if(++k<srcs.length)img.src=srcs[k]};
-    img.src=srcs[0];a.append(ic,nm);
+    img.src=srcs[0]}
+    a.append(ic,nm);
     if(tedit){const x=tbtn('✕',()=>{tiles.splice(i,1);tsave();renderTiles()});x.className='x';x.title='حذف';a.append(x);
       const mv=document.createElement('div');mv.className='mv';
       const sw=j=>{[tiles[i],tiles[j]]=[tiles[j],tiles[i]];tsave();renderTiles()};
