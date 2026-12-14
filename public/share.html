@@ -131,14 +131,19 @@ function beginTransfer(t){clearTimeout(t.timer);
   if(t.mode==='relay')return relaySend(t);
   t.status='connecting';t.txt='بيتصل مباشرة بالجهاز...';draw();p2pSend(t,t.mode==='auto'?9000:30000)}
 const ICE=()=>({iceServers:cfg.ice||[]});
+const NCH=4; // قنوات بيانات متوازية + قناة تحكم
 async function p2pSend(t,ms){
   try{
-    const pc=new RTCPeerConnection(ICE());t.pc=pc;const dc=pc.createDataChannel('f',{ordered:true});dc.binaryType='arraybuffer';t.dc=dc;
+    const pc=new RTCPeerConnection(ICE());t.pc=pc;
+    const ctl=pc.createDataChannel('c',{ordered:true});t.dc=ctl;
+    t.chs=Array.from({length:NCH},(_,k)=>pc.createDataChannel('d'+k,{ordered:false}));
+    const all=[ctl,...t.chs];let open=0;
     pc.onicecandidate=e=>{if(e.candidate)sig(t.peer.id,'ice',t.tid,e.candidate.toJSON()).catch(()=>{})};
     pc.onconnectionstatechange=()=>{if(['failed','closed'].includes(pc.connectionState)&&!t.finished&&!t.cancelled)p2pFailed(t)};
-    dc.onopen=()=>{clearTimeout(t.cto);t.p2p=true;sendFiles(t)};
-    dc.onmessage=e=>{if(typeof e.data==='string'&&JSON.parse(e.data).t==='got')finish(t)};
-    dc.onclose=()=>{if(!t.finished&&!t.cancelled&&t.p2p)fail(t,'الاتصال اتقطع')};
+    all.forEach(c=>{c.binaryType='arraybuffer';
+      c.onopen=()=>{if(++open===all.length){clearTimeout(t.cto);t.p2p=true;sendFiles(t)}};
+      c.onclose=()=>{if(!t.finished&&!t.cancelled&&t.p2p)fail(t,'الاتصال اتقطع')}});
+    ctl.onmessage=e=>{if(typeof e.data==='string'&&JSON.parse(e.data).t==='got')finish(t)};
     t.cto=setTimeout(()=>{if(!t.p2p)p2pFailed(t)},ms);
     const o=await pc.createOffer();await pc.setLocalDescription(o);
     await sig(t.peer.id,'offer',t.tid,{sdp:pc.localDescription})
@@ -150,23 +155,26 @@ async function p2pFailed(t){
     try{await sig(t.peer.id,'relay-fallback',t.tid);return relaySend(t)}catch(e){return fail(t,e.message)}}
   fail(t,t.p2p?'الاتصال اتقطع':('مقدرتش أوصل مباشرة'+(t.mode==='p2p'?' (جرّب «تلقائي» أو «عن طريق السيرفر»)':' والملف أكبر من حد السيرفر أو السيرفر مقفول')))}
 async function sendFiles(t){
-  const dc=t.dc,max=(t.pc.sctp&&t.pc.sctp.maxMessageSize)||65536,CH=Math.max(16384,Math.min(262144,max)),BLK=2097152,HI=8388608;
-  t.status='sending';t.method='⚡ مباشر';t.txt='بيتبعت...';t.t0=Date.now();draw();dc.bufferedAmountLowThreshold=1048576;pathInfo(t);
-  const waitLow=()=>new Promise(r=>{dc.onbufferedamountlow=()=>{dc.onbufferedamountlow=null;r()}});
+  const ctl=t.dc,chs=t.chs,max=(t.pc.sctp&&t.pc.sctp.maxMessageSize)||65536,CH=[262144,65536,16384].find(x=>x+12<=max)||16384,BLK=2097152,HI=4194304;
+  t.status='sending';t.method='⚡ مباشر ('+NCH+' قنوات)';t.txt='بيتبعت...';t.t0=Date.now();draw();pathInfo(t);
+  chs.forEach(c=>c.bufferedAmountLowThreshold=1048576);
+  const waitLow=c=>new Promise(r=>{c.onbufferedamountlow=()=>{c.onbufferedamountlow=null;r()}});
+  const alive=()=>!t.cancelled&&ctl.readyState==='open'&&chs.every(c=>c.readyState==='open');
+  let rr=0;
   try{
-    for(let i=0;i<t.files.length;i++){const f=t.files[i];dc.send(JSON.stringify({t:'file',i,name:f.name,size:f.size}));
-      // بنقرا الملف كتل كبيرة (4MB) وبنجهّز الكتلة اللي بعدها وإحنا بنبعت الحالية، وده بيفرق جدا على الموبايل
+    for(let i=0;i<t.files.length;i++){const f=t.files[i];ctl.send(JSON.stringify({t:'file',i,name:f.name,size:f.size,ch:CH}));
       let nxt=f.size?f.slice(0,BLK).arrayBuffer():null;
       for(let o=0;o<f.size;o+=BLK){
-        if(t.cancelled||dc.readyState!=='open')return;
+        if(!alive())return;
         const buf=await nxt;nxt=o+BLK<f.size?f.slice(o+BLK,o+2*BLK).arrayBuffer():null;
         for(let k=0;k<buf.byteLength;k+=CH){
-          if(dc.bufferedAmount>HI)await waitLow();
-          if(t.cancelled||dc.readyState!=='open')return;
-          const n=Math.min(CH,buf.byteLength-k);dc.send(new Uint8Array(buf,k,n));t.sent+=n}
+          const c=chs[rr++%NCH];if(c.bufferedAmount>HI)await waitLow(c);
+          if(!alive())return;
+          const n=Math.min(CH,buf.byteLength-k),m=new Uint8Array(12+n),dv=new DataView(m.buffer);
+          dv.setUint32(0,i);dv.setFloat64(4,o+k);m.set(new Uint8Array(buf,k,n),12);c.send(m);t.sent+=n}
         draw()}
-      dc.send(JSON.stringify({t:'end',i}));t.done=i+1}
-    dc.send(JSON.stringify({t:'done'}));t.txt='خلّص الإرسال، مستني تأكيد الاستلام...';draw()
+      ctl.send(JSON.stringify({t:'end',i}));t.done=i+1}
+    ctl.send(JSON.stringify({t:'done',n:t.files.length}));t.txt='خلّص الإرسال، مستني تأكيد الاستلام...';draw()
   }catch(e){if(!t.cancelled)fail(t,'فشل الإرسال: '+(e.message||''))}}
 // نوع المسار (نفس الشبكة المحلية ولا عن طريق الإنترنت) عشان نعرف سبب البطء
 async function pathInfo(t){try{await new Promise(r=>setTimeout(r,800));const st=await t.pc.getStats();let pair;
@@ -226,13 +234,20 @@ async function onOffer(t,data){
 async function onAnswer(t,data){try{await t.pc.setRemoteDescription(data.sdp);for(const c of(t.iceq||[]).splice(0))t.pc.addIceCandidate(c).catch(()=>{})}catch{}}
 function onIce(t,data){const pc=t.pc;if(pc&&pc.remoteDescription)pc.addIceCandidate(data).catch(()=>{});else(t.dir==='in'?t.ice:(t.iceq||(t.iceq=[]))).push(data)}
 function recv(t,dc){
-  dc.binaryType='arraybuffer';t.status='receiving';t.p2p=true;t.method='⚡ مباشر';t.txt='بيستقبل...';t.t0=Date.now();draw();pathInfo(t);let cur=null;
+  dc.binaryType='arraybuffer';
+  if(!t.rx){t.rx={files:{},pend:{},doneSeen:false,n:-1,saved:0};t.status='receiving';t.p2p=true;t.method='⚡ مباشر ('+NCH+' قنوات)';t.txt='بيستقبل...';t.t0=Date.now();draw();pathInfo(t)}
+  const rx=t.rx;
+  const put=(f,buf)=>{const dv=new DataView(buf);const off=dv.getFloat64(4);f.parts[Math.round(off/f.ch)]=new Uint8Array(buf,12);const n=buf.byteLength-12;f.got+=n;t.sent+=n;draw()};
+  const fin=f=>{if(f&&!f.saved&&f.end&&f.got>=f.size){f.saved=true;save(t,f.name,new Blob(f.parts));f.parts=null;rx.saved++;t.done++;draw();all()}};
+  const all=()=>{if(rx.doneSeen&&rx.saved>=rx.n&&!t.finished){try{rx.ctl.send(JSON.stringify({t:'got'}))}catch{}sig(t.peer.id,'done',t.tid).catch(()=>{});finish(t)}};
   dc.onmessage=e=>{
-    if(typeof e.data==='string'){const m=JSON.parse(e.data);
-      if(m.t==='file')cur={i:m.i,name:m.name,parts:[]};
-      else if(m.t==='end'&&cur){const b=new Blob(cur.parts);save(t,cur.name,b);cur=null;t.done++;draw()}
-      else if(m.t==='done'){try{dc.send(JSON.stringify({t:'got'}))}catch{}sig(t.peer.id,'done',t.tid).catch(()=>{});finish(t)}}
-    else if(cur){cur.parts.push(e.data);t.sent+=e.data.byteLength;draw()}};
+    if(typeof e.data==='string'){const m=JSON.parse(e.data);rx.ctl=dc;
+      if(m.t==='file'){const f=rx.files[m.i]={i:m.i,name:m.name,size:m.size,ch:m.ch,parts:new Array(Math.ceil(m.size/m.ch)),got:0,end:false,saved:false};
+        (rx.pend[m.i]||[]).forEach(b=>put(f,b));delete rx.pend[m.i];fin(f)}
+      else if(m.t==='end'){const f=rx.files[m.i];if(f){f.end=true;fin(f)}}
+      else if(m.t==='done'){rx.doneSeen=true;rx.n=m.n;all()}}
+    else{const i=new DataView(e.data).getUint32(0),f=rx.files[i];
+      if(f){put(f,e.data);fin(f)}else(rx.pend[i]||(rx.pend[i]=[])).push(e.data)}};
   dc.onclose=()=>{if(!t.finished&&!t.cancelled)fail(t,'الاتصال اتقطع')}}
 function save(t,name,blob){const u=URL.createObjectURL(blob),a=el('a','','💾 '+name);a.href=u;a.download=name;t.links.push(a);
   const h=document.createElement('a');h.href=u;h.download=name;document.body.append(h);h.click();h.remove()}
@@ -245,7 +260,7 @@ function onRelayReady({tid,i}){const t=tx.get(tid);if(!t||t.dir!=='in')return;t.
 // ---------- حالات ----------
 function cleanup(t){clearTimeout(t.timer);clearTimeout(t.cto);try{t.dc&&t.dc.close()}catch{}try{t.pc&&t.pc.close()}catch{}}
 function fail(t,msg,quiet){if(t.finished)return;t.cancelled=true;t.status='error';t.txt=msg;cleanup(t);draw();if(!quiet)sig(t.peer.id,'cancel',t.tid).catch(()=>{})}
-function finish(t){if(t.finished&&t.status==='done')return;t.finished=true;t.status='done';t.sent=t.total;t.txt=t.dir==='out'?'اتبعت بنجاح ✓':'اتستلم بنجاح ✓';cleanup(t);draw()}
+function finish(t){if(t.finished&&t.status==='done')return;t.finished=true;t.status='done';t.sent=t.total;t.txt=t.dir==='out'?'اتبعت بنجاح ✓':'اتستلم بنجاح ✓';if(t.dir==='in'&&t.pc)setTimeout(()=>cleanup(t),2500);else cleanup(t);draw()}
 function cancel(t){t.cancelled=true;cleanup(t);t.status='error';t.txt='اتلغى';draw();sig(t.peer.id,'cancel',t.tid).catch(()=>{})}
 
 // ---------- عرض التحويلات ----------

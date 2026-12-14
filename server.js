@@ -45,6 +45,7 @@ const SW_ON = !SUB;
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/logo.png': ['logo.png', 'image/png'],
+  '/_yt': ['yt.html', 'text/html; charset=utf-8', { 'x-content-type-options': 'nosniff' }],
   '/_share': ['share.html', 'text/html; charset=utf-8', { 'x-content-type-options': 'nosniff' }],
   '/px-client.js': ['px-client.js', 'application/javascript; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8', { 'service-worker-allowed': '/' }],
@@ -654,6 +655,12 @@ const share = require('./lib/share')({
   over: (auth, ip) => !!(auth.open && ADMIN_KEY && guestOver(ip)),
   onBytes: (auth, ip, n) => { store.addUsage(auth.rec || null, 'نقل ملفات (سيرفر)', n); if (auth.open) { const g = guests.get(ip); if (g) { g.b = (g.b || 0) + n; guestDay(g); g.day = (g.day || 0) + n; } } },
 });
+// ---------- منصة الفيديو ----------
+const yt = require('./lib/yt')({
+  sendJson, safeLookup, limited,
+  over: (auth, ip) => !!(auth.open && ADMIN_KEY && guestOver(ip)),
+  onBytes: (auth, ip, n) => { store.addUsage(auth.rec || null, 'فيديو (سيرفر)', n); if (auth.open) { const g = guests.get(ip); if (g) { g.b = (g.b || 0) + n; guestDay(g); g.day = (g.day || 0) + n; } } },
+});
 // ---------- Server ----------
 const server = http.createServer((req, res) => {
   const ip = clientIp(req);
@@ -689,6 +696,7 @@ const server = http.createServer((req, res) => {
     if (STATIC[url]) { res.writeHead(200, { ...sec, 'content-type': STATIC[url][1], 'cache-control': 'no-cache', ...(STATIC[url][2] || {}) }); return res.end(STATIC[url][0]); }
     const q = new URL(req.url, 'http://x').searchParams;
     if (url.startsWith('/_share/')) return share.handle(req, res, url, auth, ip);
+    if (url.startsWith('/_yt/')) return yt.handle(req, res, url, auth, ip, q);
     if (url === '/_info') return sendJson(res, 200, { announce: store.settings.announce || '', left: auth.rec && auth.rec.expires ? auth.rec.expires - Date.now() : null });
     if (url === '/_suggest') { if (limited(ip)) { res.writeHead(429); return res.end(); } return handleSuggest(res, q); }
     if (url === '/_search') { if (auth.rec) store.touch(auth, ip); return handleSearch(req, res, q); }
