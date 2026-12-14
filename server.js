@@ -657,6 +657,7 @@ const share = require('./lib/share')({
 });
 // ---------- منصة الفيديو ----------
 const yt = require('./lib/yt')({
+  dataDir: DATA_DIR,
   sendJson, safeLookup, limited,
   over: (auth, ip) => !!(auth.open && ADMIN_KEY && guestOver(ip)),
   onBytes: (auth, ip, n) => { store.addUsage(auth.rec || null, 'فيديو (سيرفر)', n); if (auth.open) { const g = guests.get(ip); if (g) { g.b = (g.b || 0) + n; guestDay(g); g.day = (g.day || 0) + n; } } },

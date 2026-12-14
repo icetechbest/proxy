@@ -72,38 +72,16 @@ const fmtD=s=>{if(!s)return'مباشر';const h=Math.floor(s/3600),m=Math.floor(
 const fmtV=n=>n>=1e6?(n/1e6).toFixed(1)+' مليون':n>=1e3?(n/1e3).toFixed(n>=1e4?0:1)+' ألف':n+'';
 async function api(path){const r=await fetch(path);const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||('خطأ '+r.status));e.data=j;throw e}return j}
 
-// ---------- مصادر مباشرة من المتصفح ----------
-// السيرفر بيشتغل من IP داتا سنتر فالمصادر العامة بتطلب منه "تحقق إنك مش روبوت". المتصفح بتاعك IP عادي، فلو السيرفر فشل بنجرّب منه مباشرة.
-let dbases=[],dfront=[],sdown=0;
-const hostOf=b=>{try{return new URL(b).host}catch{return b}};
-const invCards=a=>(Array.isArray(a)?a:[]).filter(x=>x&&(x.type==='video'||(!x.type&&x.videoId))&&ID.test(x.videoId||'')).map(x=>({id:x.videoId,title:x.title,author:x.author,dur:x.lengthSeconds,views:x.viewCount,when:x.publishedText}));
-function dfetch(b,path){const c=new AbortController(),t=setTimeout(()=>c.abort(),9000);
-  return fetch(b+path,{signal:c.signal,referrerPolicy:'no-referrer',credentials:'omit'}).then(async r=>{clearTimeout(t);if(!r.ok)throw new Error('HTTP '+r.status);const j=await r.json();if(j&&j.error)throw new Error(String(j.error).slice(0,60));return{j,b}},e=>{clearTimeout(t);throw e})}
-async function dget(path,bases,okf){let last=new Error('مفيش مصدر مباشر');
-  for(let i=0;i<bases.length;i+=4){try{return await Promise.any(bases.slice(i,i+4).map(b=>dfetch(b,path).then(r=>{if(okf&&!okf(r.j))throw new Error('x');return r})))}catch(e){last=e}}
-  throw last}
-async function directVideo(id){
-  const bases=dbases.filter(b=>!skip.includes(hostOf(b)));if(!bases.length)throw new Error('جرّبت كل المصادر');
-  const{j,b}=await dget('/api/v1/videos/'+id+'?local=true',bases,j=>(j.formatStreams||[]).some(f=>f&&f.url));
-  const st=(j.formatStreams||[]).filter(f=>f&&f.url&&/mp4|webm/.test(f.type||f.container||'')).map(f=>({q:String(f.qualityLabel||f.quality||'?').slice(0,12),t:/webm/.test(f.type||'')?'webm':'mp4',u:new URL(f.url,b+'/').href}));
-  if(!st.length)throw new Error('مفيش ستريم');
-  const seen=new Set();return{id,title:j.title||'',author:j.author||'',desc:String(j.description||'').replace(/<[^>]*>/g,' ').slice(0,1500),views:j.viewCount,when:j.publishedText,inst:hostOf(b),direct:true,
-    streams:st.filter(f=>{const k=f.q+f.t;if(seen.has(k))return false;seen.add(k);return true}).sort((a,b)=>parseInt(b.q)-parseInt(a.q)).slice(0,6),related:invCards(j.recommendedVideos).slice(0,20)}}
-
 // ---------- القوائم ----------
 let mode='trending',term='',page=1;
 function cardEl(v){const a=el('a','card');a.href='#v='+v.id;const th=el('div','th'),im=new Image();im.loading='lazy';im.alt='';im.src='/_yt/t/'+v.id+'.jpg';im.onerror=()=>{if(!im.dataset.f){im.dataset.f=1;im.src='https://i.ytimg.com/vi/'+v.id+'/mqdefault.jpg'}else im.remove()};th.append(im);if(v.dur!=null)th.append(el('span','',fmtD(v.dur)));
   a.append(th,el('b','',v.title),el('small','',[v.author,v.views?fmtV(v.views)+' مشاهدة':'',v.when].filter(Boolean).join(' · ')));return a}
 async function load(reset){
-  const gr=$('#gr'),ln=$('#ln');if(reset){gr.innerHTML='';page=1}ln.innerHTML='';$('#mr').hidden=true;ln.append(el('div','spin'));
-  const draw=r=>{ln.innerHTML='';if(!r.length&&reset){ln.append(el('div','msg','مفيش نتايج'));return}
-    const seen=new Set([...gr.querySelectorAll('a')].map(a=>a.hash));r.forEach(v=>{if(!seen.has('#v='+v.id))gr.append(cardEl(v))});$('#mr').hidden=mode==='trending'||!r.length};
-  try{draw(mode==='trending'?await api('/_yt/trending'):await api('/_yt/search?q='+encodeURIComponent(term)+'&page='+page))
-  }catch(e){
-    if(e.data&&e.data.direct&&e.data.direct.length){dbases=e.data.direct;dfront=e.data.front||[];
-      try{const p=mode==='trending'?'/api/v1/trending?region=EG':'/api/v1/search?type=video&page='+page+'&q='+encodeURIComponent(term);
-        const{j}=await dget(p,dbases);const r=invCards(j);if(r.length)return draw(r)}catch{}}
-    ln.innerHTML='';ln.append(el('div','msg bad','⚠ '+e.message+(e.data&&e.data.detail?'\n'+e.data.detail:'')));ln.style.whiteSpace='pre-line'}}
+  const gr=$('#gr'),ln=$('#ln');if(reset){gr.innerHTML='';page=1}ln.innerHTML='';ln.style.whiteSpace='';$('#mr').hidden=true;ln.append(el('div','spin'));
+  try{const r=mode==='trending'?await api('/_yt/trending'):await api('/_yt/search?q='+encodeURIComponent(term)+'&page='+page);
+    ln.innerHTML='';if(!r.length&&reset){ln.append(el('div','msg','مفيش نتايج'));return}
+    const seen=new Set([...gr.querySelectorAll('a')].map(a=>a.hash));r.forEach(v=>{if(!seen.has('#v='+v.id))gr.append(cardEl(v))});$('#mr').hidden=mode==='trending'||!r.length
+  }catch(e){ln.innerHTML='';ln.style.whiteSpace='pre-line';ln.append(el('div','msg bad','⚠ '+e.message))}}
 $('#sf').onsubmit=e=>{e.preventDefault();const v=$('#q').value.trim();if(!v)return;term=v;mode='search';$('#lh').textContent='🔎 نتائج: '+v;if(location.hash)history.pushState(null,'','#');show(null);load(true)};
 $('#mr').onclick=()=>{page++;load(false)};
 $('#home').onclick=()=>{mode='trending';$('#lh').textContent='🔥 الرائج';$('#q').value='';if(location.hash)history.pushState(null,'','#');show(null);load(true)};
@@ -121,17 +99,11 @@ async function play(id){
   const pv=$('#pv');pv.append(el('div','ov','⏳ بيدوّر على مصدر شغّال...'));
   await fetchVideo(id)}
 async function fetchVideo(id){
-  const useDirect=dbases.length&&Date.now()-sdown<120000;
-  try{
-    if(useDirect)V=await directVideo(id);
-    else{try{V=await api('/_yt/video?id='+id+(skip.length?'&skip='+encodeURIComponent(skip.join(',')):''))}
-      catch(e){if(e.data&&e.data.direct&&e.data.direct.length){dbases=e.data.direct;dfront=e.data.front||[];sdown=Date.now();skip=[];if(vid!==id)return;$('#pv').innerHTML='';$('#pv').append(el('div','ov','⏳ السيرفر متحجب من المصادر، بجرّب من جهازك مباشرة...'));V=await directVideo(id)}else throw e}}
-    if(vid!==id)return;info(V);playStream()
+  try{V=await api('/_yt/video?id='+id);if(vid!==id)return;info(V);playStream()
   }catch(e){if(vid!==id)return;embedsFallback(id,buildEmbeds(id),e.message)}}
 function buildEmbeds(id){
-  // أولاً مباشر من جهازك (من غير ما يعدّي على البروكسي)، وآخر حاجة نسخة جوه البروكسي
-  const l=[{u:'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1',yt:1},...dbases.slice(0,3).map(b=>({u:b+'/embed/'+id+'?autoplay=1'})),...dfront.map(b=>({u:b+'/watch?v='+id})),{u:'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1',p:1,yt:1}];
-  return l}
+  // آخر حل: مشغّل يوتيوب الرسمي، مباشر من جهازك أولاً، ثم عن طريق البروكسي
+  return[{u:'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1',yt:1},{u:'https://www.youtube-nocookie.com/embed/'+id+'?autoplay=1',p:1,yt:1}]}
 function info(v){$('#vt').textContent=v.title;document.title=v.title+' — NEXVIEW';$('#vm').textContent=[v.author,v.views?fmtV(v.views)+' مشاهدة':'',v.when].filter(Boolean).join(' · ');
   const d=$('#ds');if(v.desc){d.textContent=v.desc;d.hidden=false;d.className='ds';d.onclick=()=>d.classList.toggle('open')}else d.hidden=true;
   const r=$('#rl');r.innerHTML='';(v.related||[]).forEach(x=>r.append(cardEl(x)))}
@@ -143,17 +115,15 @@ function playStream(){
   const v=document.createElement('video');v.controls=true;v.autoplay=true;v.playsInline=true;v.preload='auto';
   const setSrc=(i,keep)=>{const t=keep?v.currentTime:0;v.src=st[i].u;if(keep)v.addEventListener('loadedmetadata',()=>{v.currentTime=t},{once:true});v.play().catch(()=>{})};
   q.onchange=()=>{try{localStorage.setItem('px_ytq',parseInt(st[q.value].q)||0)}catch{}setSrc(q.value,true)};
-  $('#mt').textContent='طريقة '+(skip.length+1)+(V.direct?': من جهازك مباشرة عبر ':': مباشر من ')+V.inst;
+  $('#mt').textContent='عن طريق السيرفر ('+V.inst+')';
   let started=false;v.addEventListener('playing',()=>{started=true;clearTimeout(tm)});v.addEventListener('loadeddata',()=>{started=true;clearTimeout(tm)});
   v.onerror=()=>{if(!started)nextMethod('الفيديو مفتحش')};
   tm=setTimeout(()=>{if(!started)nextMethod('المصدر بطيء')},20000);
   pv.append(v);setSrc(idx,false)}
-async function nextMethod(why){
+function nextMethod(why){
   clearTimeout(tm);const id=vid;if(!id)return;const pv=$('#pv');
-  if(V&&V.inst&&!skip.includes(V.inst))skip.push(V.inst);
   const v=pv.querySelector('video');if(v){v.pause();v.removeAttribute('src');v.load()}
-  pv.innerHTML='';pv.append(el('div','ov','⚠ '+(why||'')+'\nبيجرّب مصدر تاني...'));
-  await fetchVideo(id)}
+  embedsFallback(id,buildEmbeds(id),why)}
 $('#nx').onclick=()=>{if(emb)embedNext();else nextMethod('اخترت طريقة تانية')};
 // آخر حل: صفحات مشغّلات بديلة جوه البروكسي
 let emb=null,ei=0;
