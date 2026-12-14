@@ -35,7 +35,7 @@ const RETRY = new Set(['ECONNRESET', 'EPIPE', 'ECONNREFUSED', 'ENETUNREACH', 'EH
 let BLOCK = (process.env.BLOCKLIST || '').split(',');
 try { BLOCK = BLOCK.concat(fs.readFileSync(path.join(__dirname, 'blocklist.txt'), 'utf8').split(/\r?\n/)); } catch {}
 BLOCK = BLOCK.map(s => s.trim().toLowerCase()).filter(s => s && !s.startsWith('#'));
-const isBlocked = h => BLOCK.some(b => h === b || h.endsWith('.' + b));
+const isBlocked = h => BLOCK.some(b => h === b || h.endsWith('.' + b)) || store.blockedHit(h);
 
 const PUB = path.join(__dirname, 'public');
 const store = new Store(DATA_DIR);
@@ -466,10 +466,36 @@ function authOf(cookies) {                       // null = مش مسموح | {ad
   return store.settings.open ? { open: true } : null;     // وضع "مفتوح للجميع": من غير مفتاح
 }
 // زوار من غير مفتاح (في الذاكرة بس) عشان الأدمن يقدر يحظرهم
+const LOG_IGNORE = /(^|\.)(doubleclick\.net|googlesyndication\.com|googleadservices\.com|google-analytics\.com|googletagmanager\.com|adnxs\.com|adsystem\.com|scorecardresearch\.com|facebook\.net)$/;
+function isNav(req) { const d = req.headers['sec-fetch-dest']; return req.headers['sec-fetch-mode'] === 'navigate' && (d === 'document' || d === 'iframe' || d === 'frame'); }
+setInterval(() => { store.purgeSites(cut => { for (const g of guests.values()) cut(g.sites); }); }, 3600000).unref();
+function baseHost(h) {
+  const p = h.split('.'); if (p.length <= 2 || net.isIP(h)) return h;
+  const l = p[p.length - 1], sl = p[p.length - 2];
+  return (l.length === 2 && sl.length <= 3) ? p.slice(-3).join('.') : p.slice(-2).join('.');
+}
+// اقتراحات البحث (من DuckDuckGo، أو SUGGEST_URL لو عايز مصدر تاني)
+const SUGGEST_URL = process.env.SUGGEST_URL || 'https://duckduckgo.com/ac/?type=list&q=';
+const sugCache = new Map();
+function handleSuggest(res, q) {
+  const term = (q.get('q') || '').trim().slice(0, 100);
+  if (term.length < 2) return sendJson(res, 200, []);
+  const hit = sugCache.get(term); if (hit && Date.now() - hit.t < 300000) return sendJson(res, 200, hit.v);
+  let sent = false; const done = a => { if (sent) return; sent = true; if (a.length) { sugCache.set(term, { t: Date.now(), v: a }); if (sugCache.size > 300) sugCache.delete(sugCache.keys().next().value); } sendJson(res, 200, a); };
+  try {
+    const u = new URL(SUGGEST_URL + encodeURIComponent(term)), lib = u.protocol === 'https:' ? https : http;
+    const rq = lib.get(u, { timeout: 4000, headers: { 'user-agent': 'Mozilla/5.0', accept: 'application/json' } }, ur => {
+      const ch = []; let n = 0; ur.on('data', c => { n += c.length; if (n < 2e5) ch.push(c); });
+      ur.on('end', () => { try { const j = JSON.parse(Buffer.concat(ch).toString('utf8')); const l = Array.isArray(j) && Array.isArray(j[1]) ? j[1] : Array.isArray(j) ? j.map(x => x && x.phrase) : [];
+        done(l.filter(x => typeof x === 'string' && x.length < 120).slice(0, 8)); } catch { done([]); } });
+    });
+    rq.on('timeout', () => rq.destroy()); rq.on('error', () => done([]));
+  } catch { done([]); }
+}
 const guests = new Map();
 function guestSeen(ip) {
   const now = Date.now(); let g = guests.get(ip);
-  if (!g) { g = { first: now, last: now, n: 0 }; guests.set(ip, g); if (guests.size > 500) guests.delete(guests.keys().next().value); }
+  if (!g) { g = { first: now, last: now, n: 0, b: 0 }; guests.set(ip, g); if (guests.size > 500) guests.delete(guests.keys().next().value); }
   g.last = now; g.n++;
 }
 function banPage(res) {
@@ -516,11 +542,33 @@ function handleAdmin(req, res, url, cookies, ip) {
   if (url === '/_admin') return sendHtml(res, 200, ADMIN_HTML, { 'x-frame-options': 'DENY' });
   if (req.headers['x-px-admin'] !== '1') return sendJson(res, 403, { error: 'forbidden' });
   if (url === '/_admin/api/keys' && req.method === 'GET') {
-    const gl = [...guests].sort((a, b) => b[1].last - a[1].last).slice(0, 100).map(([gip, g]) => ({ ip: gip, n: g.n, first: g.first, last: g.last, banned: store.isBanned(gip) }));
-    return sendJson(res, 200, { keys: store.list(), persistent: store.persistent, settings: store.settings, bans: store.data.bans, guests: gl });
+    const gl = [...guests].sort((a, b) => b[1].last - a[1].last).slice(0, 100).map(([gip, g]) => ({ ip: gip, n: g.n, b: g.b || 0, top: store.sitesOf(g.sites).sort((a, b) => b.n - a.n).slice(0, 3).map(x => x.host), first: g.first, last: g.last, banned: store.isBanned(gip) }));
+    return sendJson(res, 200, { keys: store.list(), persistent: store.persistent, settings: store.settings, bans: store.data.bans, guests: gl, blocked: store.data.blocked, staticBlocked: BLOCK.length, stats: { since: store.data.stats.since, total: store.data.stats.total, top: store.topHosts(12) } });
   }
+  if ((url === '/_admin/api/block' || url === '/_admin/api/unblock') && req.method === 'POST')
+    return readBody(req, 500, body => { try {
+      const d = JSON.parse(body || '{}');
+      if (url === '/_admin/api/unblock') { store.unblock(d.domain); return sendJson(res, 200, { ok: true }); }
+      const e = store.block(d.domain); e ? sendJson(res, 400, { error: e }) : sendJson(res, 200, { ok: true });
+    } catch { sendJson(res, 400, { error: 'bad request' }); } });
+  if (url === '/_admin/api/sites' && req.method === 'GET') {
+    const sq = new URL(req.url, 'http://x').searchParams, id = sq.get('id'), gip = sq.get('ip');
+    if (id) { const k = store.data.keys.find(x => x.id === id); return k ? sendJson(res, 200, { name: k.label, sites: store.sitesOf(k.sites) }) : sendJson(res, 404, { error: 'not found' }); }
+    const g = guests.get(store.normIp(gip) === gip ? gip : gip); return sendJson(res, 200, { name: gip, sites: g ? store.sitesOf(g.sites) : [] });
+  }
+  if (url === '/_admin/api/clearsites' && req.method === 'POST')
+    return readBody(req, 300, body => { try { const d = JSON.parse(body || '{}'); store.clearSites(d.id && String(d.id)); if (!d.id) for (const g of guests.values()) g.sites = {}; if (d.ip && guests.get(d.ip)) guests.get(d.ip).sites = {}; sendJson(res, 200, { ok: true }); } catch { sendJson(res, 400, { error: 'bad request' }); } });
+  if (url === '/_admin/api/resetstats' && req.method === 'POST') { store.resetStats(); return sendJson(res, 200, { ok: true }); }
+  if (url === '/_admin/api/backup' && req.method === 'GET') {
+    res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'content-disposition': 'attachment; filename="nexview-backup-' + new Date().toISOString().slice(0, 10) + '.json"' });
+    return res.end(JSON.stringify({ app: 'nexview', v: 1, at: Date.now(), data: { secret: store.data.secret, keys: store.data.keys.map(k => ({ ...k, sites: undefined })), bans: store.data.bans, blocked: store.data.blocked, settings: store.data.settings } }));
+  }
+  if (url === '/_admin/api/restore' && req.method === 'POST')
+    return readBody(req, 8e6, body => { try {
+      const e = store.restore(JSON.parse(body || '{}')); e ? sendJson(res, 400, { error: e }) : sendJson(res, 200, { ok: true });
+    } catch { sendJson(res, 400, { error: 'الملف مش JSON صالح (أو أكبر من الحد)' }); } });
   if (url === '/_admin/api/settings' && req.method === 'POST')
-    return readBody(req, 500, body => { try { const d = JSON.parse(body || '{}'); if (typeof d.open === 'boolean') store.setOpen(d.open); sendJson(res, 200, { ok: true }); } catch { sendJson(res, 400, { error: 'bad request' }); } });
+    return readBody(req, 500, body => { try { const d = JSON.parse(body || '{}'); if (typeof d.open === 'boolean') store.setOpen(d.open); if (typeof d.announce === 'string') store.setAnnounce(d.announce); if (typeof d.logSites === 'boolean' || d.logDays) store.setLog(d.logSites, +d.logDays); sendJson(res, 200, { ok: true }); } catch { sendJson(res, 400, { error: 'bad request' }); } });
   if ((url === '/_admin/api/ban' || url === '/_admin/api/unban') && req.method === 'POST')
     return readBody(req, 1000, body => { try {
       const d = JSON.parse(body || '{}'), bip = store.normIp(d.ip);
@@ -616,6 +664,8 @@ const server = http.createServer((req, res) => {
     const sec = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' };
     if (STATIC[url]) { res.writeHead(200, { ...sec, 'content-type': STATIC[url][1], 'cache-control': 'no-cache', ...(STATIC[url][2] || {}) }); return res.end(STATIC[url][0]); }
     const q = new URL(req.url, 'http://x').searchParams;
+    if (url === '/_info') return sendJson(res, 200, { announce: store.settings.announce || '', left: auth.rec && auth.rec.expires ? auth.rec.expires - Date.now() : null });
+    if (url === '/_suggest') { if (limited(ip)) { res.writeHead(429); return res.end(); } return handleSuggest(res, q); }
     if (url === '/_search') { if (auth.rec) store.touch(auth, ip); return handleSearch(req, res, q); }
     if (url === '/_go') {            // يحوّل أي رابط لرابط البروكسي (path أو subdomain)
       try {
@@ -641,6 +691,13 @@ const server = http.createServer((req, res) => {
   if (auth.rec) store.touch(auth, ip); else if (auth.open && ADMIN_KEY) guestSeen(ip);
   let sid = sidFor(auth, cookies), setSid = false;
   if (!sid) { sid = crypto.randomBytes(16).toString('hex'); setSid = true; }
+  if (isNav(req) && !auth.admin) { const bh = baseHost(target.hostname); if (!LOG_IGNORE.test(bh)) {
+    if (auth.rec) store.logSite(auth.rec, bh);
+    else if (auth.open && store.settings.logSites) { const g = guests.get(ip); if (g) { const m = g.sites || (g.sites = {}), e = m[bh] || (m[bh] = { n: 0, last: 0 }); e.n++; e.last = Date.now(); if (Object.keys(m).length > 60) delete m[Object.keys(m).sort((a, b) => m[a].last - m[b].last)[0]]; } } } }
+  let bytes = 0; const ow = res.write, oe = res.end, cnt = c => { if (c && typeof c !== 'function') bytes += typeof c === 'string' ? Buffer.byteLength(c) : c.length; };
+  res.write = function (c, ...a) { cnt(c); return ow.call(this, c, ...a); };
+  res.end = function (c, ...a) { cnt(c); return oe.call(this, c, ...a); };
+  res.on('close', () => { store.addUsage(auth.rec || null, baseHost(target.hostname), bytes); if (auth.open) { const g = guests.get(ip); if (g) g.b = (g.b || 0) + bytes; } });
   handleProxy(req, res, sid, setSid, target);
 });
 server.on('upgrade', handleUpgrade);

@@ -62,6 +62,10 @@ h1{margin:0;font-size:36px;font-weight:800;letter-spacing:.09em;background:var(-
 #menu.on{display:block}#menu button,#menu label{display:flex;width:100%;padding:10px 12px;text-align:start;gap:8px;align-items:center;font-size:14px;border-radius:10px;color:var(--tx);width:100%;border-radius:10px;height:auto}
 #menu select{flex:1;background:var(--bar);border:1px solid var(--bd);border-radius:8px;padding:5px}#menu hr{border:0;border-top:1px solid var(--bd);margin:5px 4px}
 #ld{height:3px;background:var(--grad);width:0;transition:width .3s;flex:none}
+.bn{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:13px;background:linear-gradient(90deg,#5b6cff26,#8b5cf626);border-bottom:1px solid var(--bd)}.bn.w{background:#f5a52422}
+.bn span{flex:1;min-width:0}.bn button{width:24px;height:24px;flex:none;color:var(--mut);font-size:12px;border-radius:50%}#bn{flex:none}
+#sug{position:fixed;z-index:40;display:none;background:var(--act);border:1px solid var(--bd);border-radius:16px;padding:6px;box-shadow:0 18px 50px #0009;max-height:60vh;overflow:auto}#sug.on{display:block}
+#sug div{padding:9px 12px;border-radius:10px;cursor:pointer;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sug div.s,#sug div:hover{background:var(--tab)}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0b0f22ee;border:1px solid var(--bd);color:#fff;padding:9px 18px;border-radius:99px;display:none;z-index:20;box-shadow:0 10px 30px #0006}
 </style></head>
 <body>
@@ -79,6 +83,7 @@ h1{margin:0;font-size:36px;font-weight:800;letter-spacing:.09em;background:var(-
   </div>
 </div>
 <div id="ld"></div>
+<div id="bn"></div>
 <div id="views">
   <div id="start"><div class="w">
     <div class="hero"><img src="/logo.png" alt="NEXVIEW"><h1>NEXVIEW</h1><small>By Eyad Wael</small></div>
@@ -91,6 +96,7 @@ h1{margin:0;font-size:36px;font-weight:800;letter-spacing:.09em;background:var(-
   </div></div>
 </div>
 <div id="dlg"><form id="df"><h3>➕ إضافة اختصار</h3><input id="dn" placeholder="الاسم (اختياري)" maxlength="20" autocomplete="off"><input id="du" placeholder="الرابط، مثلاً: twitch.tv" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"><small id="de"></small><div class="row"><button type="button" id="dc">إلغاء</button><button class="go">إضافة</button></div></form></div>
+<div id="sug"></div>
 <div id="toast"></div>
 <script>
 const $=(s,r=document)=>r.querySelector(s), root=document.documentElement;
@@ -230,6 +236,40 @@ function renderList(){const d=LS.get(listTab,[]),el=$('#sl');el.innerHTML='';
   d.slice(0,60).forEach((x,i)=>{const r=document.createElement('div');r.className='li';const a=document.createElement('a');a.href='#';
     a.innerHTML='<b></b><small></small>';a.children[0].textContent=x.t||x.u;a.children[1].textContent=x.u;a.onclick=e=>{e.preventDefault();nav(cur(),x.u)};
     const b=document.createElement('button');b.textContent='✕';b.onclick=()=>{d.splice(i,1);LS.set(listTab,d);renderList()};r.append(a,b);el.append(r)})}
+// إعلانات الأدمن + تنبيه انتهاء المفتاح
+const hsh=t=>{let h=0;for(const c of t)h=(h*31+c.charCodeAt(0))|0;return (h>>>0).toString(36)};
+function banners(j){const box=$('#bn');box.innerHTML='';const dis=LS.get('px_dis',{}),keep={};
+  const add=(id,txt,warn)=>{if(dis[id]){keep[id]=1;return}const d=document.createElement('div');d.className='bn'+(warn?' w':'');
+    const sp=document.createElement('span');sp.textContent=txt;const x=document.createElement('button');x.textContent='✕';x.title='إخفاء';
+    x.onclick=()=>{const m=LS.get('px_dis',{});m[id]=1;LS.set('px_dis',m);d.remove()};d.append(sp,x);box.append(d)};
+  if(j.announce)add('a'+hsh(j.announce),'📢 '+j.announce,false);
+  if(typeof j.left==='number'&&j.left>0&&j.left<=3*864e5){const h=Math.ceil(j.left/36e5),dd=Math.ceil(j.left/864e5);
+    add('e'+dd,h<=24?'⏳ مفتاحك هينتهي خلال '+h+' ساعة':'⏳ مفتاحك هينتهي بعد '+dd+' أيام',true)}
+  LS.set('px_dis',keep);
+}
+async function loadInfo(){try{const r=await fetch('/_info',{cache:'no-store'});if(r.ok)banners(await r.json())}catch{}}
+loadInfo();setInterval(loadInfo,300000);
+// اقتراحات البحث
+(function(){const box=$('#sug');let items=[],sel=-1,rid=0,timer=0,cur2=null;
+  const hide=()=>{box.classList.remove('on');sel=-1;items=[]};
+  const mark=()=>[...box.children].forEach((c,i)=>c.classList.toggle('s',i===sel));
+  function show(inp,anchor,list,pick){items=list;sel=-1;box.innerHTML='';if(!list.length)return hide();
+    list.forEach(t=>{const d=document.createElement('div');d.textContent=t;d.onmousedown=e=>{e.preventDefault();hide();pick(t)};box.append(d)});
+    const r=anchor.getBoundingClientRect();box.style.left=r.left+'px';box.style.top=(r.bottom+6)+'px';box.style.width=r.width+'px';box.classList.add('on')}
+  function attach(inp,anchor,pick){
+    inp.addEventListener('input',()=>{clearTimeout(timer);const v=inp.value.trim();cur2=inp;
+      if(v.length<2||/^[a-z]+:\/\//i.test(v)||(/^[\w-]+(\.[\w-]+)+/.test(v)&&!/\s/.test(v)))return hide();
+      timer=setTimeout(async()=>{const my=++rid;try{const r=await fetch('/_suggest?q='+encodeURIComponent(v));if(!r.ok||my!==rid||document.activeElement!==inp)return;show(inp,anchor,await r.json(),pick)}catch{}},220)});
+    inp.addEventListener('keydown',e=>{
+      if(!box.classList.contains('on')||cur2!==inp){return}
+      if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();sel=(sel+(e.key==='ArrowDown'?1:-1)+items.length+1)%(items.length+1);if(sel===items.length)sel=-1;mark();if(sel>=0)inp.value=items[sel]}
+      else if(e.key==='Escape')hide();
+      else if(e.key==='Enter'){hide()}},true);
+    inp.addEventListener('blur',()=>setTimeout(hide,120))}
+  attach($('#url'),$('#url'),t=>{$('#url').value=t;const u=norm(t);if(u)nav(cur(),u)});
+  attach($('#sq'),$('#sf'),t=>{$('#sq').value='';nav(cur(),norm(t))});
+  addEventListener('resize',hide);
+})();
 // shortcuts (Alt+…)
 addEventListener('keydown',e=>{if(!e.altKey)return;const k=e.key.toLowerCase();
   if(k==='t'){e.preventDefault();newTab()}else if(k==='w'){e.preventDefault();close(active)}else if(k==='l'){e.preventDefault();$('#url').focus()}
