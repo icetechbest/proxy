@@ -67,15 +67,16 @@ h1{margin:0;font-size:36px;font-weight:800;letter-spacing:.09em;background:var(-
 #sug{position:fixed;z-index:40;display:none;background:var(--act);border:1px solid var(--bd);border-radius:16px;padding:6px;box-shadow:0 18px 50px #0009;max-height:60vh;overflow:auto}#sug.on{display:block}
 #sug div{padding:9px 12px;border-radius:10px;cursor:pointer;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#sug div.s,#sug div:hover{background:var(--tab)}
 #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#0b0f22ee;border:1px solid var(--bd);color:#fff;padding:9px 18px;border-radius:99px;display:none;z-index:20;box-shadow:0 10px 30px #0006}
+@media(max-width:560px){#shot{display:none}}
 </style></head>
 <body>
 <div id="tabs"></div>
 <div id="bar">
   <button id="bk" title="رجوع">→</button><button id="fw" title="تقدم">←</button><button id="rl" title="تحديث">↻</button><button id="fs" title="ملء الشاشة">⛶</button>
   <input id="url" placeholder="ابحث أو اكتب رابط" autocomplete="off" autocapitalize="off" spellcheck="false">
-  <button id="star" title="المفضلة">☆</button><button id="mn" title="القائمة">⋮</button>
+  <button id="shot" title="لقطة شاشة وتحميل">📸</button><button id="star" title="المفضلة">☆</button><button id="mn" title="القائمة">⋮</button>
   <div id="menu">
-    <button data-a="new">➕ تاب جديد</button><button data-a="dup">⧉ تكرار التاب</button><button data-a="others">✕ اقفل باقي التابات</button><hr>
+    <button data-a="shot">📸 لقطة شاشة (اللي قدامك)</button><button data-a="shotfull">📜 لقطة للصفحة كاملة</button><hr><button data-a="new">➕ تاب جديد</button><button data-a="dup">⧉ تكرار التاب</button><button data-a="others">✕ اقفل باقي التابات</button><hr>
     <button data-a="bm">⭐ المفضلة</button><button data-a="hist">🕘 السجل</button><button data-a="full">⤢ افتح الصفحة كاملة</button><hr>
     <label>🔎 البحث <select id="se"><option value="https://html.duckduckgo.com/html/?q=">DuckDuckGo</option><option value="https://www.bing.com/search?q=">Bing</option><option value="https://en.wikipedia.org/w/index.php?search=">Wikipedia</option></select></label>
     <button data-a="theme">🌓 الوضع الداكن/الفاتح</button><button data-a="clr">🗑 امسح السجل</button><hr><button data-a="newsess" title="يسجلك خروج من كل المواقع اللي داخلها، من غير ما يأثر على مفتاحك">🔒 تسجيل خروج من كل المواقع</button><button data-a="out">🚪 خروج من البروكسي</button><hr>
@@ -98,6 +99,7 @@ h1{margin:0;font-size:36px;font-weight:800;letter-spacing:.09em;background:var(-
 <div id="dlg"><form id="df"><h3>➕ إضافة اختصار</h3><input id="dn" placeholder="الاسم (اختياري)" maxlength="20" autocomplete="off"><input id="du" placeholder="الرابط، مثلاً: twitch.tv" dir="ltr" autocomplete="off" autocapitalize="off" spellcheck="false"><small id="de"></small><div class="row"><button type="button" id="dc">إلغاء</button><button class="go">إضافة</button></div></form></div>
 <div id="sug"></div>
 <div id="toast"></div>
+<script src="/shot.js" defer></script>
 <script>
 const $=(s,r=document)=>r.querySelector(s), root=document.documentElement;
 const LS={get(k,d){try{const v=JSON.parse(localStorage.getItem(k));return v==null?d:v}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
@@ -178,10 +180,17 @@ $('#fs').onclick=()=>{if(isFS())exitFS();else reqFS(root).then(()=>{try{screen.o
 ['fullscreenchange','webkitfullscreenchange','mozfullscreenchange','MSFullscreenChange'].forEach(ev=>document.addEventListener(ev,()=>$('#fs').classList.toggle('on',isFS())));
 $('#star').onclick=()=>{const t=cur();if(!t||!t.url)return;let b=LS.get('px_bm',[]);
   if(b.some(x=>x.u===t.url)){b=b.filter(x=>x.u!==t.url);toast('اتشالت من المفضلة')}else{b.unshift({t:t.title||t.url,u:t.url});toast('اتحفظت ⭐')}LS.set('px_bm',b);bar()};
+// لقطة شاشة
+async function shotTab(full){const t=cur(),f=t&&frames.get(t.id);
+  if(!f||!t.url){toast('افتح موقع الأول');return}
+  if(!window.nexShot){toast('الميزة لسه بتتحمّل، جرّب تاني');return}
+  toast('📸 بيصوّر...');
+  try{await window.nexShot(f,{full});toast('✅ اتحمّلت اللقطة')}catch(e){toast('⚠ '+(e&&e.message||'مقدرتش آخد اللقطة'))}}
+$('#shot').onclick=()=>shotTab(false);
 // menu
 const menu=$('#menu');$('#mn').onclick=e=>{e.stopPropagation();menu.classList.toggle('on')};document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.classList.remove('on')});
 menu.onclick=e=>{const a=e.target.closest('button');if(!a)return;const t=cur();menu.classList.remove('on');
-  ({new:()=>newTab(),dup:()=>t.url?newTab(t.url,{after:t.id}):newTab(),
+  ({shot:()=>shotTab(false),shotfull:()=>shotTab(true),new:()=>newTab(),dup:()=>t.url?newTab(t.url,{after:t.id}):newTab(),
     others:()=>{tabs.filter(x=>x.id!==active).forEach(x=>close(x.id))},
     bm:()=>{const n=newTab();listTab='px_bm';renderList()},hist:()=>{const n=newTab();listTab='px_hist';renderList()},
     full:()=>t.url?window.open(GO(t.url),'_blank'):0,

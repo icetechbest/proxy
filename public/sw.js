@@ -2,7 +2,7 @@
 // Service Worker: أي طلب خرج من صفحة بروكسي بعنوان خام (cross-origin أو مسار نسبي ضايع) بيتحول لطلب بروكسي.
 // بيشتغل في وضع الـ path بس (على Railway). في وضع الـ subdomain الـ px-client بيكفي.
 const P = '/_px/';
-const OWN = /^\/(_go|_oid|_login|_logout|_admin|_search|_log|px-client\.js|sw\.js|health)(\/|$)/;
+const OWN = /^\/(_go|_oid|_login|_logout|_admin|_search|_log|px-client\.js|shot\.js|sw\.js|health)(\/|$)/;
 const dec = s => { try { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return new TextDecoder().decode(Uint8Array.from(atob(s), c => c.charCodeAt(0))); } catch { return null; } };
 const enc = s => { const b = new TextEncoder().encode(s); let x = ''; b.forEach(c => x += String.fromCharCode(c)); return btoa(x).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const isHttp = d => !!d && /^https?:\/\//i.test(d);

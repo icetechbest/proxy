@@ -47,6 +47,7 @@ const STATIC = {
   '/logo.png': ['logo.png', 'image/png'],
   '/_yt': ['yt.html', 'text/html; charset=utf-8', { 'x-content-type-options': 'nosniff' }],
   '/_share': ['share.html', 'text/html; charset=utf-8', { 'x-content-type-options': 'nosniff' }],
+  '/shot.js': ['shot.js', 'application/javascript; charset=utf-8'],
   '/px-client.js': ['px-client.js', 'application/javascript; charset=utf-8'],
   '/sw.js': ['sw.js', 'application/javascript; charset=utf-8', { 'service-worker-allowed': '/' }],
 };
